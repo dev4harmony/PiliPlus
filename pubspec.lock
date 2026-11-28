@@ -800,10 +800,11 @@ packages:
   flutter_volume_controller:
     dependency: "direct main"
     description:
-      name: flutter_volume_controller
-      sha256: f9ba12aa17880c1ee3e1668f14eefbc6704e2fed90ed0b2ca97b7dee71133240
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "."
+      ref: e1bc3486493ae16ec908c8f870653508ea9f665c
+      resolved-ref: e1bc3486493ae16ec908c8f870653508ea9f665c
+      url: "https://github.com/qinshah/flutter_volume_controller.git"
+    source: git
     version: "2.0.2"
   flutter_web_plugins:
     dependency: transitive

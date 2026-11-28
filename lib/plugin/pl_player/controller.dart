@@ -1788,8 +1788,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       } else {
         FlutterVolumeController.updateShowSystemUI(false);
         await FlutterVolumeController.setVolume(volume);
-        actualVolume.value =
-            await FlutterVolumeController.getVolume() ?? actualVolume.value;
+        FlutterVolumeController.getVolume().then(
+          (value) => actualVolume.value = value ?? actualVolume.value,
+        );
       }
       this.volume.value = volume;
     } catch (err) {
