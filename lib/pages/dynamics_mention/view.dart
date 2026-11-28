@@ -6,7 +6,6 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
-import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/group.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
@@ -15,8 +14,8 @@ import 'package:PiliPlus/pages/dynamics_mention/widgets/item.dart';
 import 'package:PiliPlus/pages/search/controller.dart' show DebounceStreamState;
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DynMentionPanel extends StatefulWidget {
   const DynMentionPanel({
@@ -35,37 +34,29 @@ class DynMentionPanel extends StatefulWidget {
     double offset = 0,
     ValueChanged<double>? onCachePos,
     MentionItem? top,
-  }) async {
-    final wasVisible = HarmonyChannel.hdsBarVisible;
-    HarmonyChannel.setShellBarsHidden(true);
-    try {
-      // 不要用 .then 包住返回值：那会把弹层的 pop 结果吞成 null，
-      // 调用方拿不到选中的用户，表现为「@ 面板能打开但无法 @ 人」。
-      return await showModalBottomSheet(
-        context: Get.context!,
-        useSafeArea: true,
-        isScrollControlled: true,
-        constraints: BoxConstraints(
-          maxWidth: min(600, MediaQuery.sizeOf(context).shortestSide),
+  }) {
+    return showModalBottomSheet(
+      context: Get.context!,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxWidth: min(600, MediaQuery.sizeOf(context).shortestSide),
+      ),
+      builder: (context) => TopicDraggableScrollableSheet(
+        expand: false,
+        snap: true,
+        minChildSize: 0,
+        maxChildSize: 1,
+        initialChildSize: offset == 0 ? 0.65 : 1,
+        initialScrollOffset: offset,
+        snapSizes: const [0.65],
+        builder: (context, scrollController) => DynMentionPanel(
+          scrollController: scrollController,
+          onCachePos: onCachePos,
+          top: top,
         ),
-        builder: (context) => TopicDraggableScrollableSheet(
-          expand: false,
-          snap: true,
-          minChildSize: 0,
-          maxChildSize: 1,
-          initialChildSize: offset == 0 ? 0.65 : 1,
-          initialScrollOffset: offset,
-          snapSizes: const [0.65],
-          builder: (context, scrollController) => DynMentionPanel(
-            scrollController: scrollController,
-            onCachePos: onCachePos,
-            top: top,
-          ),
-        ),
-      );
-    } finally {
-      if (wasVisible) HarmonyChannel.setShellBarsHidden(false);
-    }
+      ),
+    );
   }
 
   @override

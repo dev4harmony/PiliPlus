@@ -5,7 +5,6 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
-import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -548,37 +547,29 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
                         icon: FontAwesomeIcons.shareFromSquare,
                         text: '转发',
                         stat: forward,
-                        onPressed: (_) {
-                          final wasVisible = HarmonyChannel.hdsBarVisible;
-                          HarmonyChannel.setShellBarsHidden(true);
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (context) => RepostPanel(
-                              item: dynItem,
-                              onSuccess: () {
-                                if (forward != null) {
-                                  int count = forward.count ?? 0;
-                                  forward.count = count + 1;
-                                  if (btnContext.mounted) {
-                                    (btnContext as Element).markNeedsBuild();
-                                  }
+                        onPressed: (_) => showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          builder: (context) => RepostPanel(
+                            item: dynItem,
+                            onSuccess: () {
+                              if (forward != null) {
+                                int count = forward.count ?? 0;
+                                forward.count = count + 1;
+                                if (btnContext.mounted) {
+                                  (btnContext as Element).markNeedsBuild();
                                 }
-                              },
-                              replyInfo: (
-                                oid: controller.oid,
-                                replyType: controller.replyType,
-                              ),
-                              mentionItem:
-                                  dynItem.modules.moduleAuthor?.mentionItem,
+                              }
+                            },
+                            replyInfo: (
+                              oid: controller.oid,
+                              replyType: controller.replyType,
                             ),
-                          ).then((_) {
-                            if (wasVisible) {
-                              HarmonyChannel.setShellBarsHidden(false);
-                            }
-                          });
-                        },
+                            mentionItem:
+                                dynItem.modules.moduleAuthor?.mentionItem,
+                          ),
+                        ),
                       );
                     },
                   ),

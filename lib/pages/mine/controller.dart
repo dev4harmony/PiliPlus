@@ -1,4 +1,4 @@
-import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
+import 'package:PiliPlus/harmony_adapt/shell_bars_observer.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -168,7 +168,7 @@ class MineController extends GetxController with AccountMixin {
     }
     final newVal = !anonymity.value;
     anonymity.value = newVal;
-    HarmonyChannel.setShellBarsHidden(true);
+    final overlay = ShellBarsObserver.instance.registerOverlay();
     if (newVal) {
       SmartDialog.dismiss();
       SmartDialog.show<bool>(
@@ -176,9 +176,7 @@ class MineController extends GetxController with AccountMixin {
         usePenetrate: true,
         displayTime: const Duration(seconds: 2),
         alignment: Alignment.bottomCenter,
-        onDismiss: () {
-          HarmonyChannel.setShellBarsHidden(false);
-        },
+        onDismiss: () => ShellBarsObserver.instance.unregisterOverlay(overlay),
         builder: (context) {
           final theme = Theme.of(context);
           final style = TextStyle(
@@ -256,9 +254,7 @@ class MineController extends GetxController with AccountMixin {
         usePenetrate: true,
         displayTime: const Duration(seconds: 1),
         alignment: Alignment.bottomCenter,
-        onDismiss: () {
-          HarmonyChannel.setShellBarsHidden(false);
-        },
+        onDismiss: () => ShellBarsObserver.instance.unregisterOverlay(overlay),
         builder: (context) {
           final theme = Theme.of(context);
           return ColoredBox(

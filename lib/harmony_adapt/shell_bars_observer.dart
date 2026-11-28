@@ -4,11 +4,26 @@ import 'package:PiliPlus/harmony_adapt/orientation/orientation_policy.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 监听全局路由变化，自动控制 ArkTS HDS 底栏的显隐。
-/// 路由栈深度 > 1 时（有页面覆盖在主页之上）隐藏底栏，回到栈底时恢复。
+/// 监听全局路由和已登记的弹层，统一控制 ArkTS HDS 底栏的显隐。
 class ShellBarsObserver extends NavigatorObserver {
+  static final instance = ShellBarsObserver._();
+
+  ShellBarsObserver._();
+
   final Set<Route<dynamic>> _activeRoutes = {};
+  final Set<Object> _activeOverlays = {};
   bool _orientationHidden = false;
+
+  Object registerOverlay() {
+    final overlay = Object();
+    _activeOverlays.add(overlay);
+    _sync();
+    return overlay;
+  }
+
+  void unregisterOverlay(Object overlay) {
+    if (_activeOverlays.remove(overlay)) _sync();
+  }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
@@ -43,11 +58,14 @@ class ShellBarsObserver extends NavigatorObserver {
   }
 
   void _sync() {
-    // 底栏隐藏条件：页面覆盖（无弹层）或弹层覆盖（PopupRoute 计入）或横屏。
+    // 底栏隐藏条件：页面覆盖、路由/非路由弹层覆盖或横屏。
     // 底栏 + 顶栏宽高比分流共用此信号：dialog/bottomSheet/popupmenu 弹出时
     // 也触发，顶栏按「首页 + 宽高比」由 ArkTS syncTopBarVisibility 收起/隐藏。
-    final hasOverlay = _activeRoutes.length > 1 || _orientationHidden;
-    HarmonyChannel.setShellBarsHidden(hasOverlay, force:true);
+    final hasOverlay =
+        _activeRoutes.length > 1 ||
+        _activeOverlays.isNotEmpty ||
+        _orientationHidden;
+    HarmonyChannel.setShellBarsHidden(hasOverlay, force: true);
     // 顶栏「强制隐藏」仅针对页面覆盖（PageRoute：如视频页/设置页）与横屏；
     // 弹层（PopupRoute：dialog/bottomSheet/popupmenu）不计入，避免顶栏被
     // 直接隐藏而绕过宽高比分流。
@@ -60,7 +78,8 @@ class ShellBarsObserver extends NavigatorObserver {
     // - 图片查看器（HeroDialogRoute）自带状态栏逻辑，跳过
     final pageRoutes = _activeRoutes.whereType<PageRoute>().toList();
     final topPage = pageRoutes.isEmpty ? null : pageRoutes.last;
-    final topIsPlayer = topPage != null &&
+    final topIsPlayer =
+        topPage != null &&
         (topPage.settings.name == '/videoV' ||
             topPage.settings.name == '/liveRoom');
     // 方向策略的「页面类型」输入：播放页按手机竖屏播放形态处理，非播放页只

@@ -232,10 +232,6 @@ abstract class HarmonyChannel {
     required int mode,
   }) => _invoke('setDynamicBadge', {'count': count, 'mode': mode});
 
-  /// HDS 底栏当前是否为显示状态
-  static bool _hiddenByPage = false;
-  static bool get hdsBarVisible => !_hiddenByPage;
-
   /// 控制原生 HDS 底栏/顶栏的显隐（弹窗、全屏页等场景）
   static Future<void> setShellBarsHidden(
     bool hidden, {
@@ -243,7 +239,6 @@ abstract class HarmonyChannel {
     bool force = false,
   }) async {
     if (!OS.isHarmony) return;
-    _hiddenByPage = hidden;
     final int total = retry ? 8 : 1;
     for (int i = 0; i < total; i++) {
       try {

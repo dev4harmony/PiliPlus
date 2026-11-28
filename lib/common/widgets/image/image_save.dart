@@ -2,7 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
-import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
+import 'package:PiliPlus/harmony_adapt/shell_bars_observer.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -43,13 +43,10 @@ void imageSaveDialog({
       imgWidth = screenShortestSide - 16;
       imgHeight = imgWidth / aspectRatio;
   }
-  final wasVisible = HarmonyChannel.hdsBarVisible;
-  HarmonyChannel.setShellBarsHidden(true);
+  final overlay = ShellBarsObserver.instance.registerOverlay();
   SmartDialog.show(
     animationType: SmartAnimationType.centerScale_otherSlide,
-    onDismiss: () {
-      if (wasVisible) HarmonyChannel.setShellBarsHidden(false);
-    },
+    onDismiss: () => ShellBarsObserver.instance.unregisterOverlay(overlay),
     builder: (context) {
       const iconSize = 20.0;
       final theme = Theme.of(context);

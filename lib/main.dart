@@ -299,7 +299,7 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   static ColorScheme? _light, _dark;
-  static final shellBarsObserver = ShellBarsObserver();
+  static final shellBarsObserver = ShellBarsObserver.instance;
 
   static void _onBack() {
     if (SmartDialog.checkExist()) {
