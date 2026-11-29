@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -465,7 +464,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
       if (plPlayerController != null) {
         videoDetailController.makeHeartBeat();
-        unawaited(plPlayerController!.dispose());
+        plPlayerController!.dispose();
       } else {
         PlPlayerController.updatePlayCount();
       }

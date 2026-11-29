@@ -63,6 +63,7 @@ import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:floating/floating.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -2317,15 +2318,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       //规避鸿蒙悬浮窗全屏下，返回主页，方向不更新
       triggerFullScreen(status: false);
     }
-    // dispose 已改为异步（退后台清内存），这里不阻塞路由返回
-    unawaited(dispose());
+    // dispose 同步返回，播放器的真正销毁交给后台任务
+    dispose();
     // 批量退出不走一镜到底：全屏/系统栏/安全区还在异步恢复，播放页按过渡态
     // 布局收拢会落在错误位置；这次退场本就叠着多条路由，退化成默认转场即可
     skipVideoPageTransitionOnBulkExit();
     Get.until((route) => route.isFirst);
   }
 
-  Future<void> dispose() async {
+  /// 与上游一致：同步返回，不把播放器的销毁挂在调用方（返回帧）上。
+  ///
+  /// `Player.dispose()` 里的 `mpv_terminate_destroy` 会 join libmpv 的播放/
+  /// 渲染线程（鸿蒙上实测 0.5–0.8s，见 devtools trace 的 vsyncOverhead
+  /// 497ms/492ms/834ms），不能落在返回帧上；这里只做同步状态收尾，销毁交给
+  /// [_destroyPlayer] 在当前帧出图后执行。
+  void dispose() {
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();
@@ -2378,38 +2385,60 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (kDebugMode) {
       debugPrint('dispose player');
     }
-    // 正在创建数据源/VideoController 或重建渲染路径时先等它收尾
+
+    final player = _videoPlayerController;
     final pending = _playerQueue.tail;
-    if (pending != null) {
-      try {
-        await pending.timeout(const Duration(seconds: 3));
-      } on TimeoutException {
-        debugPrint(
-          '[PlPlayer] dispose: pending task still running after 3s, forcing teardown',
-        );
-      }
-    }
-    await _disposePlayerSafely(_videoPlayerController);
     _videoPlayerController = null;
     _videoControllerNotifier.value = null;
     _instance = null;
     videoPlayerServiceHandler?.clear();
     HarmonyChannel.releaseContinuation(this);
+
+    if (player != null) {
+      unawaited(_destroyPlayer(player, pending));
+    }
   }
 
-  /// 销毁底层 Player。
+  /// 销毁底层 Player（在后台执行，不阻塞调用方）。
   ///
-  /// 不再预留固定延迟：media_kit 的销毁已是同步握手（`Initializer.dispose` 等
-  /// isolate 确认退出后再 `mpv_terminate_destroy`），控制器的在途回调由
-  /// `Player.platform.release` 在 `Player.dispose()` 内部收尾。
+  /// - 先等当前帧（返回帧）完整出图，避免把收尾工作挤进转场；
+  ///   后台/无帧可分时最多等 1s，绝不会永远不销毁。
+  /// - 正在创建数据源/VideoController 或重建渲染路径时先等它收尾（带超时）。
+  /// - 失败只记日志：销毁路径不向外抛，避免拖累退出流程。
+  static Future<void> _destroyPlayer(
+    Player player,
+    Future<void>? pending,
+  ) async {
+    try {
+      // 返回帧出图后再动手；无帧可等时退化为超时，保证一定执行。
+      await SchedulerBinding.instance.endOfFrame.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () {},
+      );
+      if (pending != null) {
+        try {
+          await pending.timeout(const Duration(seconds: 3));
+        } on TimeoutException {
+          debugPrint(
+            '[PlPlayer] dispose: pending task still running after 3s, forcing teardown',
+          );
+        }
+      }
+      await player.dispose();
+    } catch (err, stackTrace) {
+      debugPrint('[PlPlayer] dispose failed: $err\n$stackTrace');
+    }
+  }
+
+  /// 销毁底层 Player（调用方需要等它完成时使用，例如切换渲染路径）。
   Future<void> _disposePlayerSafely(Player? player) async {
     if (player == null) return;
     await player.dispose();
   }
 
-  static Future<void> updatePlayCount() async {
+  static void updatePlayCount() {
     if (_instance?._playerCount == 1) {
-      await _instance?.dispose();
+      _instance?.dispose();
     } else {
       _instance?._playerCount -= 1;
     }
