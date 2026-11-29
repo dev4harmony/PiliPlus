@@ -1700,8 +1700,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     width: width,
                     height: height,
                     cacheWidth: true,
-                    getPlaceHolder: () => Center(
-                      child: Image.asset(Assets.loading),
+                    // 卡片推入时先用卡片上已解码的缩略图占位，大图就绪后自动替换
+                    getPlaceHolder: () => VideoCardCoverPlaceholder(
+                      tag: heroTag,
+                      child: Center(child: Image.asset(Assets.loading)),
                     ),
                   ),
                 ),

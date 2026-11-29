@@ -1,5 +1,7 @@
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,6 +86,10 @@ typedef _PendingVideoTransition = ({Object tag, WeakReference<RenderBox> box});
 
 _PendingVideoTransition? _pendingVideoTransition;
 
+/// 卡片封面缩略图的 provider（按 tag 暂存）：播放页首帧复用同一条 ImageCache
+/// 记录，飞行期间不必重新下载/解码。
+final _cardCoverHandoffs = <Object, ImageProvider>{};
+
 final _enteringVideoPages = <Object, Completer<bool>>{};
 
 /// 卡片已被移出树（滚走/列表重建）时丢弃待用的矩形
@@ -133,12 +139,38 @@ bool hasPendingVideoCardTransition(Object tag) =>
 bool isVideoPageTransitionActive(Object tag) =>
     _enteringVideoPages.containsKey(tag);
 
+/// 卡片子树里封面正在使用的 provider（占位图是 AssetImage，会被过滤掉）
+ImageProvider? _cardCoverProviderOf(BuildContext context) {
+  ImageProvider? result;
+  void visit(Element element) {
+    if (result != null) return;
+    if (element.widget case Image(:final image)) {
+      if ((image is ResizeImage ? image.imageProvider : image)
+          is CachedNetworkImageProvider) {
+        result = image;
+        return;
+      }
+    }
+    element.visitChildElements(visit);
+  }
+
+  visit(context as Element);
+  return result;
+}
+
 /// 由卡片在 `onTap` 里调用，记录本次点击的卡片矩形
 void prepareVideoCardTransition(Object tag, BuildContext context) {
   final box = context.findRenderObject();
   if (box is RenderBox && box.hasSize) {
     // [fix] 弱引用保存：避免全局静态变量长期持有 RenderBox、阻止其回收。
     _pendingVideoTransition = (tag: tag, box: WeakReference(box));
+    // 顺带记下卡片封面的 provider，供播放页首帧占位复用（只留最近几次）
+    if (_cardCoverProviderOf(context) case final cover?) {
+      _cardCoverHandoffs[tag] = cover;
+      if (_cardCoverHandoffs.length > 8) {
+        _cardCoverHandoffs.remove(_cardCoverHandoffs.keys.first);
+      }
+    }
   }
 }
 
@@ -157,6 +189,39 @@ Future<void>? pushVideoPageTransition({
   return off
       ? navigator.pushReplacement<void, void>(route)
       : navigator.push<void>(route);
+}
+
+/// 播放页封面的首帧占位：命中本 tag 的卡片缩略图时先画它，
+/// 大图就绪后由 NetworkImgLayer 的占位机制替换（同 Fit/对齐，只是变清晰）。
+class VideoCardCoverPlaceholder extends StatelessWidget {
+  const VideoCardCoverPlaceholder({
+    super.key,
+    required this.tag,
+    required this.child,
+  });
+
+  final Object? tag;
+
+  /// 缩略图不可用时退回原来的加载占位
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = _cardCoverHandoffs[tag];
+    if (provider == null) return child;
+    return SizedBox.expand(
+      child: Image(
+        image: provider,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.low,
+        colorBlendMode: NetworkImgLayer.reduce ? BlendMode.modulate : null,
+        color: NetworkImgLayer.reduce ? NetworkImgLayer.reduceLuxColor : null,
+        frameBuilder: (context, image, frame, _) =>
+            frame == null ? child : image,
+        errorBuilder: (_, _, _) => child,
+      ),
+    );
+  }
 }
 
 class VideoPageTransitionRoute<T> extends GetPageRoute<T> {
