@@ -1,30 +1,29 @@
 import { FlutterEngine, Log } from '@ohos/flutter_ohos';
-import WakelockPlugin from 'wakelock_plus_ohos';
-import PackageInfoPlugin from 'package_info_plus';
-import UrlLauncherPlugin from 'url_launcher_ohos';
-import SharedPreferencesPlugin from 'shared_preferences_ohos';
-import SharePlusOhosPlugin from 'share_plus';
-import PathProviderPlugin from 'path_provider_ohos';
-import ScreenBrightnessOhosPlugin from 'screen_brightness_ohos';
-import SaverGalleryPlugin from 'saver_gallery';
-import PermissionHandlerOhosPlugin from 'permission_handler_ohos';
-import OsTypePlugin from 'os_type';
-import NativeDeviceOrientationPlugin from 'native_device_orientation';
-import MediaKitVideoPlugin from 'media_kit_video';
-import MediaKitLibsOhosPlugin from 'media_kit_libs_ohos';
-import LivePhotoMakerPlugin from 'live_photo_maker';
-import ImagePickerPlugin from 'image_picker_ohos';
-import ImageCropperPlugin from 'image_cropper';
-import FlutterVolumeControllerPlugin from 'flutter_volume_controller';
-import InAppWebViewFlutterPlugin from 'flutter_inappwebview_ohos';
-import FloatingPlugin from 'floating';
-import FilePickerPlugin from 'file_picker_ohos';
-import DeviceInfoPlusOhosPlugin from 'device_info_plus';
-import ConnectivityPlusOhosPlugin from 'connectivity_plus_ohos';
-import BatteryPlusPlugin from 'battery_plus';
+import AppLinksOhosPlugin from 'app_links_ohos';
 import AudioSessionPlugin from 'audio_session';
 import AudioServicePlugin from 'audio_service';
-import AppLinksOhosPlugin from 'app_links_ohos';
+import BatteryPlusPlugin from 'battery_plus';
+import ConnectivityPlusOhosPlugin from 'connectivity_plus_ohos';
+import DeviceInfoPlusOhosPlugin from 'device_info_plus';
+import FloatingPlugin from 'floating';
+import InAppWebViewFlutterPlugin from 'flutter_inappwebview_ohos';
+import FlutterVolumeControllerPlugin from 'flutter_volume_controller';
+import ImageCropperPlugin from 'image_cropper';
+import ImagePickerPlugin from 'image_picker_ohos';
+import FilePickerPlugin from 'file_picker_ohos';
+import LivePhotoMakerPlugin from 'live_photo_maker';
+import MediaKitLibsOhosPlugin from 'media_kit_libs_ohos';
+import NativeDeviceOrientationPlugin from 'native_device_orientation';
+import PackageInfoPlugin from 'package_info_plus';
+import PathProviderPlugin from 'path_provider_ohos';
+import PermissionHandlerOhosPlugin from 'permission_handler_ohos';
+import SaverGalleryPlugin from 'saver_gallery';
+import ScreenBrightnessOhosPlugin from 'screen_brightness_ohos';
+import SharedPreferencesPlugin from 'shared_preferences_ohos';
+import UrlLauncherPlugin from 'url_launcher_ohos';
+import SharePlusOhosPlugin from 'share_plus';
+import WakelockPlugin from 'wakelock_plus_ohos';
+import MediaKitVideoPlugin from 'media_kit_video';
 
 /**
  * Generated file. Do not edit.
@@ -38,32 +37,31 @@ export class GeneratedPluginRegistrant {
 
   static registerWith(flutterEngine: FlutterEngine) {
     try {
-      flutterEngine.getPlugins()?.add(new WakelockPlugin());
-      flutterEngine.getPlugins()?.add(new PackageInfoPlugin());
-      flutterEngine.getPlugins()?.add(new UrlLauncherPlugin());
-      flutterEngine.getPlugins()?.add(new SharedPreferencesPlugin());
-      flutterEngine.getPlugins()?.add(new SharePlusOhosPlugin());
-      flutterEngine.getPlugins()?.add(new PathProviderPlugin());
-      flutterEngine.getPlugins()?.add(new ScreenBrightnessOhosPlugin());
-      flutterEngine.getPlugins()?.add(new SaverGalleryPlugin());
-      flutterEngine.getPlugins()?.add(new PermissionHandlerOhosPlugin());
-      flutterEngine.getPlugins()?.add(new OsTypePlugin());
-      flutterEngine.getPlugins()?.add(new NativeDeviceOrientationPlugin());
-      flutterEngine.getPlugins()?.add(new MediaKitVideoPlugin());
-      flutterEngine.getPlugins()?.add(new MediaKitLibsOhosPlugin());
-      flutterEngine.getPlugins()?.add(new LivePhotoMakerPlugin());
-      flutterEngine.getPlugins()?.add(new ImagePickerPlugin());
-      flutterEngine.getPlugins()?.add(new ImageCropperPlugin());
-      flutterEngine.getPlugins()?.add(new FlutterVolumeControllerPlugin());
-      flutterEngine.getPlugins()?.add(new InAppWebViewFlutterPlugin());
-      flutterEngine.getPlugins()?.add(new FloatingPlugin());
-      flutterEngine.getPlugins()?.add(new FilePickerPlugin());
-      flutterEngine.getPlugins()?.add(new DeviceInfoPlusOhosPlugin());
-      flutterEngine.getPlugins()?.add(new ConnectivityPlusOhosPlugin());
-      flutterEngine.getPlugins()?.add(new BatteryPlusPlugin());
+      flutterEngine.getPlugins()?.add(new AppLinksOhosPlugin());
       flutterEngine.getPlugins()?.add(new AudioSessionPlugin());
       flutterEngine.getPlugins()?.add(new AudioServicePlugin());
-      flutterEngine.getPlugins()?.add(new AppLinksOhosPlugin());
+      flutterEngine.getPlugins()?.add(new BatteryPlusPlugin());
+      flutterEngine.getPlugins()?.add(new ConnectivityPlusOhosPlugin());
+      flutterEngine.getPlugins()?.add(new DeviceInfoPlusOhosPlugin());
+      flutterEngine.getPlugins()?.add(new FloatingPlugin());
+      flutterEngine.getPlugins()?.add(new InAppWebViewFlutterPlugin());
+      flutterEngine.getPlugins()?.add(new FlutterVolumeControllerPlugin());
+      flutterEngine.getPlugins()?.add(new ImageCropperPlugin());
+      flutterEngine.getPlugins()?.add(new ImagePickerPlugin());
+      flutterEngine.getPlugins()?.add(new FilePickerPlugin());
+      flutterEngine.getPlugins()?.add(new LivePhotoMakerPlugin());
+      flutterEngine.getPlugins()?.add(new MediaKitLibsOhosPlugin());
+      flutterEngine.getPlugins()?.add(new NativeDeviceOrientationPlugin());
+      flutterEngine.getPlugins()?.add(new PackageInfoPlugin());
+      flutterEngine.getPlugins()?.add(new PathProviderPlugin());
+      flutterEngine.getPlugins()?.add(new PermissionHandlerOhosPlugin());
+      flutterEngine.getPlugins()?.add(new SaverGalleryPlugin());
+      flutterEngine.getPlugins()?.add(new ScreenBrightnessOhosPlugin());
+      flutterEngine.getPlugins()?.add(new SharedPreferencesPlugin());
+      flutterEngine.getPlugins()?.add(new UrlLauncherPlugin());
+      flutterEngine.getPlugins()?.add(new SharePlusOhosPlugin());
+      flutterEngine.getPlugins()?.add(new WakelockPlugin());
+      flutterEngine.getPlugins()?.add(new MediaKitVideoPlugin());
     } catch (e) {
       Log.e(
         TAG,
