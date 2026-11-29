@@ -1409,17 +1409,24 @@ class _SelectableFragment
 
     final int selectionStart = _textSelectionStart!.offset;
     final int selectionEnd = _textSelectionEnd!.offset;
+    final bool selectionCollapsed = selectionStart == selectionEnd;
     final bool isReversed = selectionStart > selectionEnd;
-    // 与 SDK 的差别（见下方 _selectionPointAt）：这里必须用存下来的
-    // [TextPosition]（带 affinity），重建 offset 会丢掉换行处的 upstream/downstream，
-    // 止手柄会从「上一行行尾」跳到「下一行行首」。
-    final Offset startOffsetInParagraphCoordinates = _selectionPointAt(
-      _textSelectionStart!,
-    );
-    final Offset endOffsetInParagraphCoordinates =
-        selectionStart == selectionEnd
+    // 与 SDK 的差别（见下方 _selectionPointAt）：端点**锚定在选区内部紧邻它的
+    // 那个字符上**，而不是「offset 处的 caret」。这样端点的行由「有选中字符的
+    // 那一行」直接决定，与换行类型（软换行/硬换行）、是否交换过手柄、affinity
+    // 是否被引擎特例改写都无关。
+    final Offset startOffsetInParagraphCoordinates = selectionCollapsed
+        ? _selectionPointAt(_textSelectionStart!, anchorCharOffset: null)
+        : _selectionPointAt(
+            _textSelectionStart!,
+            anchorCharOffset: _innerCharOffset(selectionStart, selectionEnd),
+          );
+    final Offset endOffsetInParagraphCoordinates = selectionCollapsed
         ? startOffsetInParagraphCoordinates
-        : _selectionPointAt(_textSelectionEnd!);
+        : _selectionPointAt(
+            _textSelectionEnd!,
+            anchorCharOffset: _innerCharOffset(selectionEnd, selectionStart),
+          );
     final bool flipHandles =
         isReversed != (TextDirection.rtl == paragraph.textDirection);
     final TextSelection selection = TextSelection(
@@ -1430,7 +1437,6 @@ class _SelectableFragment
     for (final TextBox textBox in paragraph.getBoxesForSelection(selection)) {
       selectionRects.add(textBox.toRect());
     }
-    final bool selectionCollapsed = selectionStart == selectionEnd;
     final (
       TextSelectionHandleType startSelectionHandleType,
       TextSelectionHandleType endSelectionHandleType,
@@ -1470,31 +1476,102 @@ class _SelectableFragment
 
   /// 选区端点（手柄锚点）在段落内的局部坐标。
   ///
+  /// ## 高度
+  ///
   /// SDK 直接用 `_getOffsetForPosition`（= caret 顶部 + 行高），得到的是
   /// [ui.BoxHeightStyle.max] 意义下的行边界；但本 shim 的选中高亮按
   /// [ui.BoxHeightStyle.includeLineSpacingMiddle] 的行框绘制（对齐 SelectableText/
-  /// 输入框）。两者在行距 > 1 时相差半个行距：高亮到 29.8，手柄锚点在 27.0，
-  /// 于是非最后一行的左右手柄都会「偏上」；最后一行两者相等，看起来正常。
+  /// 输入框）。两者在行距 > 1 时相差半个行距（29.8 vs 27.0），非最后一行的左右
+  /// 手柄都会「偏上」。这里取 includeLineSpacingMiddle 行框的下沿，让手柄锚点与
+  /// 高亮下沿重合（与 RenderEditable 的 `getEndpointsForSelection` 行为一致）。
   ///
-  /// 这里按 caret 的 y 找到同一行、取 includeLineSpacingMiddle 行框的下沿，
-  /// 让手柄锚点与高亮下沿重合（与 RenderEditable 的
-  /// `getEndpointsForSelection` 行为一致）。
-  Offset _selectionPointAt(TextPosition position) {
+  /// ## 落点在哪一行由 [anchorCharOffset] 决定（不再依赖 affinity）
+  ///
+  /// `position` 是选区端点 offset，它落在**行边界**上时（软换行折行处、硬换行
+  /// `\n` 前后）本身有两个可视位置，而且不一定就在「有选中字符的那一行」：
+  ///
+  /// - 尾端停在下一行行首 → 这一行一个字符都没选中，只有一个手柄挂在那儿；
+  /// - 首端停在上一行行尾 → 同理。
+  ///
+  /// 早先的实现是用 affinity 去选这两个落点，但有两条路都靠不住：
+  ///
+  /// 1. `TextPainter._computeCaretMetrics` 对
+  ///    `(offset, upstream) when offset - 1 是换行符` 有特例，会强制按「offset 的
+  ///    leading edge」（= 新行行首）处理，硬换行处 affinity 完全失效；
+  /// 2. 端点交换（反向选区）后，offset 与视觉首/尾的对应关系会翻转，任何基于
+  ///    offset/affinity 的推断都要再判断一次方向。
+  ///
+  /// 所以这里改成**直接钉在选中内容上**：[anchorCharOffset] 是选区**内部紧邻**该
+  /// 端点的那一个字符（首端给第一个选中字符，尾端给最后一个选中字符）。端点只用
+  /// 这个字符所在的行（[anchorCharOffset] 为 null 时退回 caret 所在行），横坐标
+  /// 仍取端点自己的 caret，保持贴边。于是「端点在不在有选中内容的那一行」由构造
+  /// 保证，与换行类型、手柄是否交换、affinity 是否被改写全都无关。
+  Offset _selectionPointAt(
+    TextPosition position, {
+    required int? anchorCharOffset,
+  }) {
     final Offset caret = paragraph._getOffsetForPosition(position);
     final String plainText = paragraph.text.toPlainText();
     if (plainText.isEmpty) {
       return caret;
     }
-    final List<TextBox> boxes = paragraph.getBoxesForSelection(
+    final List<TextBox> lineBoxes = paragraph.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: plainText.length),
       boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
     );
-    for (final TextBox box in boxes) {
+    if (lineBoxes.isEmpty) {
+      return caret;
+    }
+    // 有锚定字符：横坐标取它的「内侧边」（首端取左缘、尾端取右缘），纵坐标取它
+    // 所在行的下沿。两者都来自同一个字符框，端点必然落在有选中内容的那一行。
+    if (anchorCharOffset != null) {
+      final List<TextBox> anchorBoxes = paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: anchorCharOffset,
+          extentOffset: anchorCharOffset + 1,
+        ),
+        boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+      );
+      if (anchorBoxes.isNotEmpty) {
+        final TextBox anchor = anchorBoxes.first;
+        // 锚定字符就是端点 offset 处的字符 => 首端（贴左缘）；
+        // 否则是 offset - 1 的字符 => 尾端（贴右缘）。
+        final bool isLeading = anchorCharOffset == position.offset;
+        final double mid = (anchor.top + anchor.bottom) / 2;
+        // 行框之间可能有半行距的重叠，用字符中线判定它属于哪一行。
+        TextBox line = anchor;
+        for (final TextBox box in lineBoxes) {
+          if (mid >= box.top && mid <= box.bottom) {
+            line = box;
+            break;
+          }
+        }
+        return Offset(isLeading ? anchor.left : anchor.right, line.bottom);
+      }
+    }
+    // 折叠选区（或锚定字符取不到框）：退回 caret 所在行。
+    for (final TextBox box in lineBoxes) {
       if (box.bottom >= caret.dy - 0.5) {
         return Offset(caret.dx, box.bottom);
       }
     }
-    return caret;
+    return Offset(caret.dx, lineBoxes.last.bottom);
+  }
+
+  /// 端点 [endOffset] 在选区内部的「锚定字符」offset。
+  ///
+  /// [otherOffset] 是选区另一端。首端（`endOffset < otherOffset`）取第一个选中
+  /// 字符 = `endOffset`；尾端取最后一个选中字符 = `endOffset - 1`。两端相等或越界
+  /// 时返回 null（折叠选区，交回 caret 落点）。
+  int? _innerCharOffset(int endOffset, int otherOffset) {
+    if (endOffset == otherOffset) {
+      return null;
+    }
+    final int anchor = endOffset < otherOffset ? endOffset : endOffset - 1;
+    if (anchor < range.start || anchor >= range.end) {
+      return null;
+    }
+    return anchor;
   }
 
   @override
@@ -1922,16 +1999,14 @@ class _SelectableFragment
     if (_rect.isEmpty) {
       return SelectionUtils.getResultBasedOnRect(_rect, localPosition);
     }
-    final Offset adjustedOffset = SelectionUtils.adjustDragOffset(
-      _rect,
-      localPosition,
-      direction: paragraph.textDirection,
-    );
+    final Offset adjustedOffset = _adjustDragOffsetKeepX(localPosition);
 
-    TextPosition position = _clampTextPosition(
+    // affinity 保持引擎给的值：绘制位置在 _getSelectionGeometry 里按
+    // 「视觉首/尾」统一修正，避免改写已存端点影响 _clampTextPosition /
+    // 多段选区边界等逻辑。
+    final TextPosition position = _clampTextPosition(
       paragraph.getPositionForOffset(adjustedOffset),
     );
-    position = _normalizeBoundaryAffinity(position, isEnd: isEnd);
     _setSelectionPosition(position, isEnd: isEnd);
     if (position.offset == range.end) {
       return SelectionResult.next;
@@ -1946,36 +2021,47 @@ class _SelectableFragment
     return SelectionUtils.getResultBasedOnRect(_rect, localPosition);
   }
 
-  /// 行边界处的端点按原生习惯落位。
+  /// 计算拖拽点用于取字符的位置：**纵向越界时只夹 dy，dx 原样保留**。
   ///
-  /// 拖手柄时 `getPositionForOffset` 在换行处可能返回「下一行行首」
-  /// （downstream）：止手柄看起来就停在一行**什么都没选中**的行首上；起手柄同理
-  /// 会停在上一行行尾。这里按端点角色固定 affinity：
+  /// SDK 的 [SelectionUtils.adjustDragOffset] 在越界时直接返回 `_rect` 的角点
+  /// （见 selection.dart 的 Area 1 / Area 2），x 也跟着被吸到段落左右边缘。
   ///
-  /// - 止端（isEnd）贴上一行行尾（upstream）；
-  /// - 起端贴下一行行首（downstream）。
+  /// 于是手指纵向拖出文本块时，端点会跑到第一行行首 / 最后一行行尾，表现为
+  /// 「整行、甚至整段被全选」，而不是停在手指 x 对应的那个字符上。
   ///
-  /// 两端仍然可以交换（反向选区），只是可视化位置落在真正的选区边界上。
-  TextPosition _normalizeBoundaryAffinity(
-    TextPosition position, {
-    required bool isEnd,
-  }) {
-    final Offset downstream = paragraph._getOffsetForPosition(
-      TextPosition(offset: position.offset),
-    );
-    final Offset upstream = paragraph._getOffsetForPosition(
-      TextPosition(offset: position.offset, affinity: TextAffinity.upstream),
-    );
-    if (downstream == upstream) {
-      // 不在行边界：affinity 不影响落点，保持引擎给的值。
-      return position;
+  /// 这里对**纵向越界**单独处理：dy 夹回最近的行（上边界→第一行、下边界→
+  /// 最后一行），**dx 一个像素都不动**，交给 `getPositionForOffset` 自己解析。
+  /// dx 留在行外正是关键——它让落点被解析到该行的行尾之后 / 行首之前：
+  ///
+  /// - x 右侧超出 + y 上侧超出 → 第 1 行行尾之后 = **第 2 行行首**，只往前选到第二行；
+  /// - x 左侧超出 + y 下侧超出 → 最后一行行首之前 = **倒数第二行行尾**，只往后选到
+  ///   倒数第二行。
+  ///
+  /// 若把 dx 也夹回矩形内，这两条就会退化成「整行全选」（夹到左缘/右缘）。
+  /// 横向**不**越界（纯纵向越界）时同样成立：dx 本来就在行内，等价于按手指 x 定位。
+  ///
+  /// 只有纯横向越界才继续走 SDK 的 `adjustDragOffset`——那种情况由
+  /// `EdgeClampingSelectionScope` 负责把端点夹回手指所在行。
+  ///
+  /// 注意这里只改**取字符用的位置**：`_updateSelectionEdge` 的返回值仍基于原始
+  /// [localPosition] 计算，纵向越界时继续返回 previous/next，跨段落拖选不受影响。
+  Offset _adjustDragOffsetKeepX(Offset localPosition) {
+    final bool verticalOut = localPosition.dy < _rect.top ||
+        localPosition.dy > _rect.bottom;
+    if (!verticalOut) {
+      return SelectionUtils.adjustDragOffset(
+        _rect,
+        localPosition,
+        direction: paragraph.textDirection,
+      );
     }
-    return isEnd
-        ? TextPosition(offset: position.offset, affinity: TextAffinity.upstream)
-        : TextPosition(
-            offset: position.offset,
-            affinity: TextAffinity.downstream,
-          );
+    // 收到行框内侧：Rect.contains 是左闭右开、上闭下开，直接贴边会被判成越界。
+    const double epsilon = 0.01;
+    final double dy = localPosition.dy < _rect.top
+        ? _rect.top + epsilon
+        : _rect.bottom - epsilon;
+    // dx 保持不变（可能在行外），这正是「解析到行尾之后/行首之前」的依据。
+    return Offset(localPosition.dx, dy);
   }
 
   // This method handles updating the start edge by a text boundary that may
