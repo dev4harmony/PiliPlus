@@ -1,6 +1,6 @@
-import { curves, LengthMetrics, SymbolGlyphModifier, uiMaterial, uiObserver } from '@kit.ArkUI';
+import { curves, SymbolGlyphModifier, uiMaterial, uiObserver } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
-import { HdsAnimationMode, hdsMaterial, HdsTabs, HdsNavigation, HdsTabsController, ScrollEffectType } from '@kit.UIDesignKit';
+import { HdsAnimationMode, hdsMaterial, HdsNavigation, HdsTabs, HdsTabsController, ScrollEffectType } from '@kit.UIDesignKit';
 import common from '@ohos.app.ability.common';
 import image from '@ohos.multimedia.image';
 import window from '@ohos.window';
@@ -619,7 +619,8 @@ struct Index {
     .width('100%')
     .padding({ top: this.statusBarHeight})
     // 自绘标题带压在窗口最顶部（不吃布局），顶栏内容需整体下移一个标题带高度
-    .margin({ top: this.titleBarHeight })
+    .margin({ top: this.topBarCollapsed? this.titleBarHeight-14 : this.titleBarHeight })
+    .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
     .id('topBarContent')
     .hitTestBehavior(HitTestMode.Default)
     .align(Alignment.Top)
@@ -672,7 +673,8 @@ struct Index {
       }
     })
     // 状态栏避让由顶栏内部的 statusBarHeight padding 负责，避免重复加一层
-    .margin({ top: this.topBarCollapsed? TOP_BAR_COLLAPSED_HEIGHT-TOP_BAR_EXPANDED_HEIGHT : 0 })
+    // 收起后留一些空余
+    .margin({ top: this.topBarCollapsed? TOP_BAR_COLLAPSED_HEIGHT-TOP_BAR_EXPANDED_HEIGHT+14 : 0 })
     .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
     .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.TOP])
     .width('100%')
