@@ -1699,6 +1699,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     width: width,
                     height: height,
                     cacheWidth: true,
+                    // 大图就绪后淡入，避免与缩略图占位硬切
+                    fadeInDuration: const Duration(milliseconds: 120),
+                    fadeOutDuration: const Duration(milliseconds: 120),
                     // 卡片推入时先用卡片上已解码的缩略图占位，大图就绪后自动替换
                     getPlaceHolder: () => VideoCardCoverPlaceholder(
                       tag: heroTag,

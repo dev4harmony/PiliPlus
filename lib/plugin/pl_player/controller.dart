@@ -5,6 +5,7 @@ import 'dart:math' show max, min;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_card_transition.dart';
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/harmony_adapt/orientation/orientation_policy.dart';
 import 'package:PiliPlus/harmony_adapt/window/window_facts.dart';
@@ -2318,6 +2319,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
     // dispose 已改为异步（退后台清内存），这里不阻塞路由返回
     unawaited(dispose());
+    // 批量退出不走一镜到底：全屏/系统栏/安全区还在异步恢复，播放页按过渡态
+    // 布局收拢会落在错误位置；这次退场本就叠着多条路由，退化成默认转场即可
+    skipVideoPageTransitionOnBulkExit();
     Get.until((route) => route.isFirst);
   }
 
