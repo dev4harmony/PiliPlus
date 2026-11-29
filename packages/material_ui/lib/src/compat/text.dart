@@ -28,7 +28,7 @@ import 'package:flutter/widgets.dart' hide RenderParagraph, RichText, Text;
 import 'package:material_ui/src/compat/paragraph.dart' show RenderParagraph;
 import 'package:material_ui/src/compat/rich_text.dart' show RichText;
 
-class Text extends StatelessWidget {
+abstract class BaseText extends StatelessWidget {
   /// Creates a text widget.
   ///
   /// If the [style] argument is null, the text will use the style from the
@@ -38,7 +38,7 @@ class Text extends StatelessWidget {
   /// If the [softWrap] is true or null, the glyph causing overflow, and those
   /// that follow, will not be rendered. Otherwise, it will be shown with the
   /// given overflow option.
-  const Text(
+  const BaseText(
     String this.data, {
     super.key,
     this.style,
@@ -75,7 +75,7 @@ class Text extends StatelessWidget {
   /// * [WidgetSpan]s define embedded inline widgets.
   ///
   /// See [RichText] which provides a lower-level way to draw text.
-  const Text.rich(
+  const BaseText.rich(
     InlineSpan this.textSpan, {
     super.key,
     this.style,
@@ -276,63 +276,32 @@ class Text extends StatelessWidget {
     final StrutStyle? effectiveStrutStyle = strutStyle?.merge(
       StrutStyle(height: lineHeightScaleFactor),
     );
-    final SelectionRegistrar? registrar = SelectionContainer.maybeOf(context);
     final TextScaler textScaler = switch ((this.textScaler, textScaleFactor)) {
       (final TextScaler textScaler, _) => textScaler,
       // For unmigrated apps, fall back to textScaleFactor.
       (null, final double textScaleFactor) => TextScaler.linear(textScaleFactor),
       (null, null) => MediaQuery.textScalerOf(context),
     };
-    late Widget result;
-    if (registrar != null) {
-      result = MouseRegion(
-        cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,
-        child: _SelectableTextContainer(
-          textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
-          textDirection:
-              textDirection, // RichText uses Directionality.of to obtain a default if this is null.
-          locale:
-              locale, // RichText uses Localizations.localeOf to obtain a default if this is null
-          softWrap: softWrap ?? defaultTextStyle.softWrap,
-          overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
-          textScaler: textScaler,
-          maxLines: maxLines ?? defaultTextStyle.maxLines,
-          strutStyle: effectiveStrutStyle,
-          textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
-          textHeightBehavior:
-              textHeightBehavior ??
-              defaultTextStyle.textHeightBehavior ??
-              DefaultTextHeightBehavior.maybeOf(context),
-          selectionColor:
-              selectionColor ??
-              DefaultSelectionStyle.of(context).selectionColor ??
-              DefaultSelectionStyle.defaultColor,
-          text: effectiveTextSpan,
-        ),
-      );
-    } else {
-      result = RichText(
-        textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
-        textDirection:
-            textDirection, // RichText uses Directionality.of to obtain a default if this is null.
-        locale: locale, // RichText uses Localizations.localeOf to obtain a default if this is null
-        softWrap: softWrap ?? defaultTextStyle.softWrap,
-        overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
-        textScaler: textScaler,
-        maxLines: maxLines ?? defaultTextStyle.maxLines,
-        strutStyle: effectiveStrutStyle,
-        textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
-        textHeightBehavior:
-            textHeightBehavior ??
-            defaultTextStyle.textHeightBehavior ??
-            DefaultTextHeightBehavior.maybeOf(context),
-        selectionColor:
-            selectionColor ??
-            DefaultSelectionStyle.of(context).selectionColor ??
-            DefaultSelectionStyle.defaultColor,
-        text: effectiveTextSpan,
-      );
-    }
+    Widget result = createRichText(
+      textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap ?? defaultTextStyle.softWrap,
+      overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
+      textScaler: textScaler,
+      maxLines: maxLines ?? defaultTextStyle.maxLines,
+      strutStyle: effectiveStrutStyle,
+      textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
+      textHeightBehavior:
+          textHeightBehavior ??
+          defaultTextStyle.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+      selectionColor:
+          selectionColor ??
+          DefaultSelectionStyle.of(context).selectionColor ??
+          DefaultSelectionStyle.defaultColor,
+      text: effectiveTextSpan,
+    );
     if (semanticsLabel != null || semanticsIdentifier != null) {
       result = Semantics(
         textDirection: textDirection,
@@ -343,6 +312,21 @@ class Text extends StatelessWidget {
     }
     return result;
   }
+
+  Widget createRichText({
+    required TextAlign textAlign,
+    TextDirection? textDirection,
+    Locale? locale,
+    required bool softWrap,
+    required TextOverflow overflow,
+    required TextScaler textScaler,
+    int? maxLines,
+    StrutStyle? strutStyle,
+    required TextWidthBasis textWidthBasis,
+    ui.TextHeightBehavior? textHeightBehavior,
+    required Color selectionColor,
+    required TextSpan text,
+  });
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -385,6 +369,105 @@ class Text extends StatelessWidget {
     if (semanticsIdentifier != null) {
       properties.add(StringProperty('semanticsIdentifier', semanticsIdentifier));
     }
+  }
+}
+
+class Text extends BaseText {
+  const Text(
+    super.data, {
+    super.key,
+    super.style,
+    super.strutStyle,
+    super.textAlign,
+    super.textDirection,
+    super.locale,
+    super.softWrap,
+    super.overflow,
+    super.textScaleFactor,
+    super.textScaler,
+    super.maxLines,
+    super.semanticsLabel,
+    super.semanticsIdentifier,
+    super.textWidthBasis,
+    super.textHeightBehavior,
+    super.selectionColor,
+  });
+
+  const Text.rich(
+    super.textSpan, {
+    super.key,
+    super.style,
+    super.strutStyle,
+    super.textAlign,
+    super.textDirection,
+    super.locale,
+    super.softWrap,
+    super.overflow,
+    super.textScaleFactor,
+    super.textScaler,
+    super.maxLines,
+    super.semanticsLabel,
+    super.semanticsIdentifier,
+    super.textWidthBasis,
+    super.textHeightBehavior,
+    super.selectionColor,
+  }) : super.rich();
+
+  @override
+  Widget createRichText({
+    required TextAlign textAlign,
+    TextDirection? textDirection,
+    Locale? locale,
+    required bool softWrap,
+    required TextOverflow overflow,
+    required TextScaler textScaler,
+    int? maxLines,
+    StrutStyle? strutStyle,
+    required TextWidthBasis textWidthBasis,
+    ui.TextHeightBehavior? textHeightBehavior,
+    required Color selectionColor,
+    required TextSpan text,
+  }) {
+    return Builder(
+      builder: (context) {
+        final SelectionRegistrar? registrar = SelectionContainer.maybeOf(context);
+        if (registrar != null) {
+          return MouseRegion(
+            cursor:
+                DefaultSelectionStyle.of(context).mouseCursor ??
+                SystemMouseCursors.text,
+            child: _SelectableTextContainer(
+              textAlign: textAlign,
+              textDirection: textDirection,
+              locale: locale,
+              softWrap: softWrap,
+              overflow: overflow,
+              textScaler: textScaler,
+              maxLines: maxLines,
+              strutStyle: strutStyle,
+              textWidthBasis: textWidthBasis,
+              textHeightBehavior: textHeightBehavior,
+              selectionColor: selectionColor,
+              text: text,
+            ),
+          );
+        }
+        return RichText(
+          textAlign: textAlign,
+          textDirection: textDirection,
+          locale: locale,
+          softWrap: softWrap,
+          overflow: overflow,
+          textScaler: textScaler,
+          maxLines: maxLines,
+          strutStyle: strutStyle,
+          textWidthBasis: textWidthBasis,
+          textHeightBehavior: textHeightBehavior,
+          selectionColor: selectionColor,
+          text: text,
+        );
+      },
+    );
   }
 }
 

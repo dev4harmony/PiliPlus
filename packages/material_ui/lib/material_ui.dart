@@ -127,7 +127,7 @@ export 'src/compat/tabs.dart';
 export 'src/compat/draggable_scrollable_sheet.dart' hide DraggableScrollableController;
 export 'src/compat/paragraph.dart';
 export 'src/compat/rich_text.dart';
-export 'src/compat/text.dart' show Text;
+export 'src/compat/text.dart' show BaseText, Text;
 export 'src/compat/bottom_sheet.dart'
     show
         BottomSheet,

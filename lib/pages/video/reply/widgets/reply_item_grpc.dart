@@ -9,11 +9,11 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/extra_hit_test_widget.dart';
-import 'package:PiliPlus/common/widgets/flutter/text/text.dart' as custom_text;
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
+import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, ReplyControl, Content, Url, ReplyControl_VoteOption, Emote;
 import 'package:PiliPlus/grpc/reply.dart';
@@ -483,7 +483,7 @@ class ReplyItemGrpc extends StatelessWidget {
       content: _replyContentLayout(
         noPad: true,
         header: _buildHeader(context, colorScheme),
-        message: custom_text.Text(
+        message: TextMore(
           reason!.desc,
           primary: colorScheme.primary,
           style: TextStyle(
@@ -674,86 +674,39 @@ class ReplyItemGrpc extends StatelessWidget {
     ColorScheme colorScheme,
     ReplyControl replyControl,
   ) {
-    final content = replyControl.showTranslation
-        ? replyItem.translatedContent
-        : replyItem.content;
-    final maxLines = replyLevel == 1 ? replyLengthLimit : null;
-
-    Widget buildMessage({String? message, bool showMore = false}) {
-      return custom_text.Text.rich(
-        primary: colorScheme.primary,
-        style: const TextStyle(height: 1.75, fontSize: 14),
-        TextSpan(
-          children: [
-            if (replyControl.isUpTop) ...[
-              const WidgetSpan(
-                alignment: .middle,
-                child: PBadge(
-                  text: 'TOP',
-                  size: .small,
-                  isStack: false,
-                  type: .line_primary,
-                  fontSize: 9,
-                  textScaleFactor: 1,
-                ),
+    return TextMore.rich(
+      primary: colorScheme.primary,
+      style: const TextStyle(height: 1.75, fontSize: 14),
+      maxLines: replyLevel == 1 ? replyLengthLimit : null,
+      onShowMore: replyReply == null
+          ? null
+          : () => replyReply!(replyItem, null),
+      TextSpan(
+        children: [
+          if (replyControl.isUpTop) ...[
+            const WidgetSpan(
+              alignment: .middle,
+              child: PBadge(
+                text: 'TOP',
+                size: .small,
+                isStack: false,
+                type: .line_primary,
+                fontSize: 9,
+                textScaleFactor: 1,
               ),
-              const TextSpan(text: ' '),
-            ],
-            _buildMessage(
-              context,
-              colorScheme,
-              content,
-              replyControl,
-              message: message,
             ),
-            if (showMore)
-              TextSpan(
-                text: '\n查看更多',
-                style: TextStyle(color: colorScheme.primary),
-                recognizer: replyReply == null
-                    ? null
-                    : (NoDeadlineTapGestureRecognizer()
-                        ..onTap = () => replyReply!(replyItem, null)),
-              ),
+            const TextSpan(text: ' '),
           ],
-        ),
-      );
-    }
-
-    if (maxLines == null) {
-      return buildMessage();
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const style = TextStyle(height: 1.75, fontSize: 14);
-        final textPainter = TextPainter(
-          text: TextSpan(text: content.message, style: style),
-          maxLines: maxLines,
-          textDirection: Directionality.of(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        if (!textPainter.didExceedMaxLines) {
-          return buildMessage();
-        }
-        // 截到刚好 maxLines 行，末尾另起一行放「查看更多」；点它进评论详情看全文。
-        final position = textPainter.getPositionForOffset(
-          Offset(
-            textPainter.size.width,
-            textPainter.preferredLineHeight * (maxLines - 0.5),
+          _buildMessage(
+            context,
+            colorScheme,
+            replyControl.showTranslation
+                ? replyItem.translatedContent
+                : replyItem.content,
+            replyControl,
           ),
-        );
-        var end = position.offset;
-        if (end > 0 && end < content.message.length) {
-          // 不要把一个 UTF-16 代理对从中间切开。
-          final unit = content.message.codeUnitAt(end - 1);
-          if (unit >= 0xD800 && unit <= 0xDBFF) {
-            end--;
-          }
-        }
-        return buildMessage(
-          message: content.message.substring(0, end),
-          showMore: true,
-        );
-      },
+        ],
+      ),
     );
   }
 
@@ -1047,9 +1000,8 @@ class ReplyItemGrpc extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme,
     Content content,
-    ReplyControl replyControl, {
-    String? message,
-  }) {
+    ReplyControl replyControl,
+  ) {
     final List<InlineSpan> spanChildren = <InlineSpan>[];
     bool hasNote = false;
 
@@ -1142,7 +1094,7 @@ class ReplyItemGrpc extends StatelessWidget {
     }
 
     // 分割文本并处理每个部分
-    (message ?? content.message).splitMapJoin(
+    content.message.splitMapJoin(
       pattern,
       onMatch: (Match match) {
         String matchStr = match[0]!;
