@@ -11,7 +11,6 @@ class AppBarAni extends StatelessWidget {
     required this.isTop,
     required this.isFullScreen,
     required this.removeSafeArea,
-    this.fullBleedContent = false,
   });
 
   final Widget child;
@@ -19,7 +18,6 @@ class AppBarAni extends StatelessWidget {
   final bool isTop;
   final bool isFullScreen;
   final bool removeSafeArea;
-  final bool fullBleedContent;
 
   static final _topPos = Tween<Offset>(
     begin: const Offset(0.0, -1.0),
@@ -53,16 +51,12 @@ class AppBarAni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 鸿蒙：窗口化全屏沿用原生装饰避让；视频详情页铺满画面后，普通全屏
-    // 也只让顶部控件下移，画面本身不再预留顶部边距。
-    // allowRevealedTitleBar：自由窗口全屏下鼠标唤出标题带时，顶栏跟着下移，
-    // 避免被标题带盖住（弹幕不走这条，见 harmonyDecorTopInset 注释）。
+    // 鸿蒙：全屏画面铺满窗口后，只让顶部控件下移避让原生装饰安全区；
+    // 其余平台/场景返回 null，行为与上游一致。
     final top = harmonyDecorTopInset(
       context,
       isFullScreen: isFullScreen,
       removeSafeArea: removeSafeArea,
-      fullBleedContent: fullBleedContent,
-      allowRevealedTitleBar: true,
     );
     Widget result = child;
     if (!removeSafeArea) {

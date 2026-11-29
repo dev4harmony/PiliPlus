@@ -20,7 +20,6 @@ class PlDanmaku extends StatefulWidget {
   final bool isFullScreen;
   final bool isFileSource;
   final Size size;
-  final bool fullBleedContent;
 
   const PlDanmaku({
     super.key,
@@ -30,7 +29,6 @@ class PlDanmaku extends StatefulWidget {
     required this.isFullScreen,
     required this.isFileSource,
     required this.size,
-    this.fullBleedContent = false,
   });
 
   @override
@@ -178,12 +176,11 @@ class _PlDanmakuState extends State<PlDanmaku> {
       speed: playerController.playbackSpeed,
     );
     // 与顶部控件共用同一套顶部避让，并把可视高度同步减去，让弹幕轨道按
-    // 缩小后的区域正确排布；非全屏或普通未铺满布局不额外避让。
+    // 缩小后的区域正确排布：鸿蒙全屏画面铺满窗口，覆盖层自行避让。
     final inset = harmonyDecorTopInset(
       context,
       isFullScreen: widget.isFullScreen,
       removeSafeArea: playerController.removeSafeArea,
-      fullBleedContent: widget.fullBleedContent,
     );
     final danmakuSize = inset == null
         ? widget.size

@@ -2,7 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/harmony_adapt/window/content_fullscreen.dart';
 import 'package:PiliPlus/harmony_adapt/window/system_bars.dart';
-import 'package:PiliPlus/harmony_adapt/window/window_facts.dart';
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:flutter/services.dart'
@@ -13,26 +12,14 @@ import 'package:os_type/os_type.dart';
 /// 鸿蒙全屏且未移除播放页安全边距时，播控和弹幕的顶部避让值（逻辑像素，
 /// 已按 uiScale 换算）。原生避让包含状态栏、挖孔和自由窗口自绘标题带。
 ///
-/// [fullBleedContent] 表示画面本身已铺满窗口：普通全屏也返回避让值，仅让
-/// 覆盖层下移。为 false 时保留普通页面自身已有顶部占位的旧行为，避免重复
-/// 避让；窗口化全屏仍沿用原有避让逻辑。
-///
-/// [allowRevealedTitleBar] 供播控顶栏使用：自由窗口全屏下鼠标唤出自绘标题带时，
-/// 顶栏跟着下移，弹幕等其它消费方保持 false，避免唤出/收回时整片弹幕跳动。
+/// 鸿蒙全屏的画面本身铺满窗口，页面不再预留顶部占位，故所有全屏都返回避让
+/// 值：只让覆盖层（播控、弹幕）下移，避免被状态栏/挖孔/自绘标题带盖住。
 double? harmonyDecorTopInset(
   BuildContext context, {
   required bool isFullScreen,
   required bool removeSafeArea,
-  bool fullBleedContent = false,
-  bool allowRevealedTitleBar = false,
 }) {
   if (!OS.isHarmony || !isFullScreen || removeSafeArea) {
-    return null;
-  }
-  final windowMode = WindowFacts.isWindowMode;
-  final revealedTitleBar =
-      allowRevealedTitleBar && WindowFacts.titleBarRevealed;
-  if (!fullBleedContent && !windowMode && !revealedTitleBar) {
     return null;
   }
   final inset = HarmonyChannel.rootTopInset(context);
