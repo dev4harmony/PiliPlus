@@ -13,6 +13,7 @@ import { deviceFormState } from "../window/DeviceForm";
 import { windowState } from "../window/WindowState";
 import { appRestart } from "../common/AppRestart";
 import { appRestartWatchdog } from "../common/AppRestartWatchdog";
+import { BackgroundTask } from "../common/BackgroundTask";
 
 /// 跨设备接续数据在 want.parameters 中的键
 const CONTINUATION_KEY = "pili_continuation";
@@ -149,17 +150,27 @@ export default class EntryAbility extends FlutterAbility {
     super.onForeground();
     // 看门狗：后台时长超阈值时在回到前台后补触发重启（restartApp 需获焦）
     appRestartWatchdog.onForeground();
+    // 回前台作废尚未触发的 60ms 后台重试，并释放「仅因进入后台」而兜底申请的
+    // 长时任务；Dart 下载流程仍在要求时任务保持不动，见 BackgroundTask.releaseOnForeground。
+    BackgroundTask.getInstance().releaseOnForeground();
     // 应用在后台折叠/展开时可能收不到 foldStatusChange：回前台补判一次设备
     // 形态，避免继续沿用旧的「竖屏形态 / 跟随系统」方向策略。
     deviceFormState.refreshNow();
   }
 
   /**
-   * 进入后台：记录时刻，供看门狗在回到前台时判定后台时长是否超阈值。
+   * 进入后台：
+   * - 记录时刻，供看门狗在回到前台时判定后台时长是否超阈值；
+   * - 申请 dataTransfer 长时任务：按 BackgroundTask 内的重试次数/间隔
+   *   （BACKGROUND_APPLY_ATTEMPTS / BACKGROUND_APPLY_INTERVAL_MS）连续幂等调用；
+   *   仅当 progressNotificationIds 有内容（确有下载进度在推进）时生效；任务已在
+   *   运行/上一次申请在途时幂等跳过；下载进度更新时也会幂等重新申请一次；
+   *   申请失败不阻断生命周期回调，回到前台由 releaseOnForeground 收尾。
    */
   onBackground(): void {
     super.onBackground();
     appRestartWatchdog.onBackground();
+    BackgroundTask.getInstance().requestOnBackground();
   }
 
   /**
