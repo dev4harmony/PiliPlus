@@ -1346,9 +1346,10 @@ packages:
   os_type:
     dependency: "direct main"
     description:
-      path: "/Users/qshh/Code/FP/os_type"
-      relative: false
-    source: path
+      name: os_type
+      sha256: "5ac2b6d0fac9b1fabe2234454abe90ce74361b7f4b82d18b49b2dde3ed9aee3e"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
     version: "0.3.0"
   package_config:
     dependency: transitive
