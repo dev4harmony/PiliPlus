@@ -11,6 +11,8 @@ import HarmonyChannel from "../plugins/HarmonyChannel";
 import { windowChrome } from "../window/WindowChrome";
 import { deviceFormState } from "../window/DeviceForm";
 import { windowState } from "../window/WindowState";
+import { appRestart } from "../common/AppRestart";
+import { appRestartWatchdog } from "../common/AppRestartWatchdog";
 
 /// 跨设备接续数据在 want.parameters 中的键
 const CONTINUATION_KEY = "pili_continuation";
@@ -109,6 +111,14 @@ export default class EntryAbility extends FlutterAbility {
     AppStorage.setOrCreate('shellBarsHidden', false);
     AppStorage.setOrCreate('__scrollHidden', false);
 
+    // 看门狗主动重启后的恢复：重启前把当前播放状态落盘，这里在新进程里取回并
+    // 交给 PlaybackStateStore.pending；Dart 首帧后 getPendingContinuation 取走，
+    // 按既有接续恢复流程回到原视频页并续播。没有播放内容时不会写盘。
+    appRestart.consumePendingPlaybackState(this.context);
+    // 看门狗：仅手机生效。前台轮询显存，进入后台记录时间戳，
+    // 超阈值（显存 1.5GB / 后台时长）时由 AppRestart 走保留窗口重启。
+    appRestartWatchdog.attach(this.context);
+
     // 快捷方式拉起（冷启动）
     this.injectShortcutUri(want);
     super.onCreate(want, launchParam);
@@ -131,15 +141,25 @@ export default class EntryAbility extends FlutterAbility {
     this.injectShortcutUri(want);
     super.onNewWant(want, launchParam);
     // 热启动时窗口与 Flutter 引擎均已就绪，不走 restoreWindowStage，
-    // 由 setPendingContinuation 推送通知 Dart 直接跳转
+    // 由 setPendingPlaybackState 推送通知 Dart 直接跳转
     this.handleContinuation(want, launchParam, true);
   }
 
   onForeground(): void {
     super.onForeground();
+    // 看门狗：后台时长超阈值时在回到前台后补触发重启（restartApp 需获焦）
+    appRestartWatchdog.onForeground();
     // 应用在后台折叠/展开时可能收不到 foldStatusChange：回前台补判一次设备
     // 形态，避免继续沿用旧的「竖屏形态 / 跟随系统」方向策略。
     deviceFormState.refreshNow();
+  }
+
+  /**
+   * 进入后台：记录时刻，供看门狗在回到前台时判定后台时长是否超阈值。
+   */
+  onBackground(): void {
+    super.onBackground();
+    appRestartWatchdog.onBackground();
   }
 
   /**
@@ -179,7 +199,7 @@ export default class EntryAbility extends FlutterAbility {
     }
     const data = want.parameters?.[CONTINUATION_KEY];
     if (typeof data === "string" && data.length > 0) {
-      this.harmonyChannel.setPendingContinuation(data, notify);
+      this.harmonyChannel.setPendingPlaybackState(data, notify);
     }
     return true;
   }
@@ -328,6 +348,7 @@ export default class EntryAbility extends FlutterAbility {
   }
 
   onDestroy(): void {
+    appRestartWatchdog.detach();
     if (this.envChangeListener !== null) {
       this.context.getApplicationContext().off('environment', this.envChangeListener);
     }

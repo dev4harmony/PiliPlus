@@ -7,6 +7,8 @@ import { formProvider } from "@kit.FormKit";
 import AbilityConstant from "@ohos.app.ability.AbilityConstant";
 import window from "@ohos.window";
 import { BackgroundTask } from "../common/BackgroundTask";
+import { playbackStateStore } from "../common/PlaybackStateStore";
+import type { PlaybackStateFetchResult } from "../common/PlaybackStateStore";
 import { AbilityAware, AbilityPluginBinding } from "@ohos/flutter_ohos";
 import {
   Any,
@@ -31,10 +33,6 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   /// 当前底部页签是否为首页（由 Flutter 同步）。
   /// 用于 dialog 隐藏/显示顶栏时的多级分支判断。
   private topBarIsHome: boolean = false;
-  /// 跨设备接续：对端 onCreate/onNewWant 收到的接续数据暂存于此，
-  /// 由 Dart 侧就绪后主动拉取（getPendingContinuation），规避冷启动时
-  /// Dart handler 尚未注册导致推送丢失的问题。
-  private pendingContinuation: string | null = null;
   /**
    * 兼容旧通道 setFullScreenBars 用的序号与「会话 epoch」。
    *
@@ -65,6 +63,10 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   onAttachedToEngine(binding: FlutterPluginBinding): void {
     this.channel = new MethodChannel(binding.getBinaryMessenger(), "harmonyChannel");
     this.channel.setMethodCallHandler(this);
+    // 把“向 Flutter 拉当前播放状态”的能力注入公共存储，供任意业务 refreshCurrent()
+    playbackStateStore.setProvider(
+      (): Promise<PlaybackStateFetchResult> => this.pullPlaybackState()
+    );
     // 窗口级状态中心 → Flutter 的反向推送。窗口快照（自由窗口/小窗/受限窗口、
     // 自绘标题带显隐）与安全区避让区都从 windowState 出来，推送名与 Dart 侧
     // HarmonyChannel 的 handler 一一对应。
@@ -94,6 +96,7 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   }
 
   onDetachedFromEngine(binding: FlutterPluginBinding): void {
+    playbackStateStore.setProvider(null);
     this.channel?.setMethodCallHandler(null);
     windowState.setSnapshotListener(null);
     windowState.setSafeAreaListener(null);
@@ -320,9 +323,8 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         break;
       }
       case "getPendingContinuation": {
-        const data = this.pendingContinuation;
-        this.pendingContinuation = null;
-        result.success(data);
+        // Dart 侧就绪后取走暂存的播放状态，取走即清空
+        result.success(playbackStateStore.takePending());
         break;
       }
       case "setContinuationActive": {
@@ -677,27 +679,41 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   }
 
   /**
-   * 源端 onContinue 时向 Dart 拉取当前播放状态（JSON 字符串），
-   * 无播放或超时返回 null。onContinue 有系统时限，超时兜底避免卡死接续流程。
+   * 拉取当前播放状态（JSON 字符串）并更新公共缓存，无播放或拉取失败返回 null。
+   * onContinue 与业务侧的 refreshCurrent() 共用同一条拉取链路。
    */
   public getContinuationState(): Promise<string | null> {
+    return playbackStateStore.refreshCurrent();
+  }
+
+  /**
+   * 实际通道调用：向 Dart 要一次当前播放状态，带 1500ms 超时兜底，
+   * 避免 onContinue 被系统时限卡死。成功时 ok=true，状态可能为 null（无播放）。
+   */
+  private pullPlaybackState(): Promise<PlaybackStateFetchResult> {
     if (this.channel == null) {
-      return Promise.resolve(null);
+      return Promise.resolve<PlaybackStateFetchResult>({ ok: false, state: null });
     }
-    return new Promise<string | null>((resolve) => {
-      const timer = setTimeout(() => resolve(null), 1500);
+    return new Promise<PlaybackStateFetchResult>((resolve) => {
+      const timer = setTimeout(
+        () => resolve({ ok: false, state: null }),
+        1500
+      );
       const callback: MethodResult = {
         success: (result: Any) => {
           clearTimeout(timer);
-          resolve(typeof result === "string" ? result : null);
+          resolve({
+            ok: true,
+            state: typeof result === "string" ? result : null,
+          });
         },
         error: (_code: string, _msg: string, _details: Any) => {
           clearTimeout(timer);
-          resolve(null);
+          resolve({ ok: false, state: null });
         },
         notImplemented: () => {
           clearTimeout(timer);
-          resolve(null);
+          resolve({ ok: false, state: null });
         },
       };
       this.channel!.invokeMethod("getContinuationState", null, callback);
@@ -705,15 +721,16 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   }
 
   /**
-   * 对端收到接续数据：暂存，并按需通知 Dart。
+   * 暂存一份待 Flutter 取走的播放状态，并按需通知 Dart。
    *
-   * 仅热启动（notify=true）推送通知；冷启动不能推送：Dart 尚未注册 handler，
-   * 推送会进引擎 channel buffer，在 Dart 注册 handler 的瞬间（首帧前）回放，
-   * 此时 GetMaterialApp 尚未挂载，取走的数据无处跳转即被丢弃。冷启动由 Dart
-   * 首帧后主动拉取暂存数据。
+   * 存储由公共 [playbackStateStore] 负责，任何业务都可以写入；这里只保留
+   * 通道同步。仅热启动（notify=true）推送通知；冷启动不能推送：Dart 尚未
+   * 注册 handler，推送会进引擎 channel buffer，在 Dart 注册 handler 的瞬间
+   * （首帧前）回放，此时 GetMaterialApp 尚未挂载，取走的数据无处跳转即被
+   * 丢弃。冷启动由 Dart 首帧后主动拉取暂存数据。
    */
-  public setPendingContinuation(data: string, notify: boolean) {
-    this.pendingContinuation = data;
+  public setPendingPlaybackState(data: string, notify: boolean) {
+    playbackStateStore.setPending(data);
     if (notify) {
       this.channel?.invokeMethod("onContinuationRestore", null);
     }
