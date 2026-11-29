@@ -5,15 +5,15 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
+import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/harmony_adapt/window/system_bars.dart';
 import 'package:PiliPlus/harmony_adapt/appearance/appearance_sync.dart';
-import 'package:PiliPlus/harmony_adapt/window/window_bridge.dart';
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/harmony_adapt/orientation/orientation_policy.dart';
 import 'package:PiliPlus/harmony_adapt/shell_bars_observer.dart';
+import 'package:PiliPlus/harmony_adapt/window/system_bars.dart';
+import 'package:PiliPlus/harmony_adapt/window/window_bridge.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
@@ -113,7 +113,6 @@ Future<void> _initAppPath() async {
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  if (OS.isHarmony) await OS.initHarmonyDeviceType();
   await _initAppPath();
   try {
     await GStorage.init();
