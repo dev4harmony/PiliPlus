@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -136,6 +137,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   /// 判断，窗口由横屏全屏旋转回竖屏：应自动退出全屏
   /// 竖屏视频全屏时窗口自始至终为竖屏：不应退出或渲染成普通布局
   bool _windowWasLandscapeInFullScreen = false;
+  Timer? _autoEnterFullScreenTimer;
 
   /// 横版视频在“竖屏窗口 + 全屏”是旋转退出全屏时的瞬态
   /// （窗口已转回竖屏、全屏状态尚未退出）。此时按普通页面布局渲染，
@@ -259,6 +261,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final isResume = state == .resumed;
     final ctr = videoDetailController.plPlayerController..visible = isResume;
     if (isResume) {
+      unawaited(ctr.resyncForegroundState().then((_) {
+        if (mounted) setState(() {});
+      }));
       if (!ctr.showDanmaku) {
         introController.startTimer();
         ctr.showDanmaku = true;
@@ -429,6 +434,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    _autoEnterFullScreenTimer?.cancel();
     _pipModeWorker?.dispose();
     plPlayerController
       ?..removeStatusLister(playerListener)
@@ -627,6 +633,30 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       (OS.isHarmony && isFullScreen) ||
       (isWindowMode && isFullScreen && !isPortrait);
 
+  void _scheduleAutoFullScreen() {
+    if (_autoEnterFullScreenTimer?.isActive == true) return;
+    final player = videoDetailController.plPlayerController;
+    void enterFullScreen() {
+      if (!mounted ||
+          _lifecycleState != AppLifecycleState.resumed ||
+          player.foregroundResyncing ||
+          isPortrait ||
+          isFullScreen) {
+        return;
+      }
+      player.triggerFullScreen(status: true, isManualFS: false);
+    }
+
+    final remaining = player.autoFullScreenSuppressionRemaining;
+    if (remaining == Duration.zero) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => enterFullScreen());
+    } else {
+      // 退出全屏后的短暂抑制用于避免立即回弹；到期必须补一次检查，否则
+      // 抑制期内转横会永久停在有状态栏的横屏非全屏布局。
+      _autoEnterFullScreenTimer = Timer(remaining, enterFullScreen);
+    }
+  }
+
   Widget get childWhenDisabled {
     if (PlatformUtils.isMobile && mounted && isShowing && !isFullScreen) {
       if (videoDetailController.removeSafeArea) {
@@ -648,18 +678,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       final aspectIsOrientation =
           !OS.isHarmony ||
           (!WindowFacts.isMiniWindow && !WindowFacts.isWindowMode);
-      if (!isPortrait &&
-          !isFullScreen &&
-          aspectIsOrientation &&
-          // 鸿蒙mate80开启旋转锁定后，退出全屏一段时间仍为横屏 + 非全屏，若不抑制会被自动进全屏拉回。
-          !player.suppressAutoFullScreen) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          player.triggerFullScreen(
-            status: true,
-            isManualFS: false,
-          );
-        });
-      } else if (aspectIsOrientation &&
+      if (!isPortrait && !isFullScreen && aspectIsOrientation) {
+        _scheduleAutoFullScreen();
+      } else {
+        _autoEnterFullScreenTimer?.cancel();
+      }
+      if (aspectIsOrientation &&
           isPortrait &&
           isFullScreen &&
           // 仅确实由横屏旋转回竖屏时才退出全屏
@@ -676,6 +700,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           // 就允许自动退出全屏；其它平台仍按原设置决定。
           (!player.isManualFS || OS.isHarmony) &&
           !player.controlsLock.value &&
+          !player.foregroundResyncing &&
           // 竖屏视频自动进全屏后跟随设备方向：转回竖屏时保持竖屏全屏，
           // 不退出（对齐上游安卓效果）；非竖屏视频仍按原逻辑转回竖屏即退出
           !videoDetailController.isVertical.value) {
