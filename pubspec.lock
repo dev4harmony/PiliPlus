@@ -216,17 +216,17 @@ packages:
     dependency: "direct main"
     description:
       path: cached_network_image
-      ref: "733d4aae9cadaafa9e16f20a6f6a3682c935de01"
-      resolved-ref: "733d4aae9cadaafa9e16f20a6f6a3682c935de01"
+      ref: develop
+      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
-    version: "4.6.4"
+    version: "4.11.1"
   cached_network_image_platform_interface_ce:
     dependency: transitive
     description:
       path: cached_network_image_platform_interface
-      ref: "733d4aae9cadaafa9e16f20a6f6a3682c935de01"
-      resolved-ref: "733d4aae9cadaafa9e16f20a6f6a3682c935de01"
+      ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
+      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
     version: "5.2.0"

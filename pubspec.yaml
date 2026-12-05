@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+6640
+version: 2.2.1+6274
 
 environment:
   sdk: ">=3.12.2"
@@ -290,15 +290,12 @@ dependencies:
   http2: any
   screen_retriever: any
   characters: any
-  # 上游自 66a191b01 (refa: cache manager #2266) 起改用自家 fork，
-  # 该 fork 复用 HTTP client、精简了 flutter_cache_manager 依赖。
-  # 上游 2.1.6 起切到 bggRGjQaUbCoE fork（新增 gaplessPlayback 参数）。
-  # 这里 pin 到具体 commit 而非上游的 ref: develop，保证可复现。
+  # 网络图片缓存，上游fork
   cached_network_image_ce:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git
       path: cached_network_image
-      ref: 733d4aae9cadaafa9e16f20a6f6a3682c935de01
+      ref: develop
   shared_preferences: ^2.2.1
   package_info_plus: ">=4.0.0 <11.0.0"
 
