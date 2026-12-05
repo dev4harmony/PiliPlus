@@ -628,11 +628,12 @@ packages:
   flutter_displaymode:
     dependency: "direct main"
     description:
-      name: flutter_displaymode
-      sha256: ecd44b1e902b0073b42ff5b55bf283f38e088270724cdbb7f7065ccf54aa60a8
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.7.0"
+      path: "."
+      ref: HEAD
+      resolved-ref: e3f45939f3b30f8f92949a7f7afdc49f73776c58
+      url: "https://github.com/HelloZeroNick/flutter_displaymode.git"
+    source: git
+    version: "0.7.1"
   flutter_html:
     dependency: "direct main"
     description:

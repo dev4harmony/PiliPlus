@@ -303,6 +303,11 @@ dependencies:
   package_info_plus: ">=4.0.0 <11.0.0"
 
 dependency_overrides:
+  # 帧率控制：鸿蒙适配
+  flutter_displaymode:
+    git:
+      url: https://github.com/HelloZeroNick/flutter_displaymode.git
+      path: .
   # 强制第三方包里的 material_ui/cupertino_ui 也走本地 shim
   material_ui:
     path: packages/material_ui
