@@ -33,7 +33,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:PiliPlus/utils/desktop/window_controller.dart';
 
 abstract final class PiliScheme {
   static late AppLinks appLinks;
@@ -52,9 +52,10 @@ abstract final class PiliScheme {
     );
   }
 
-  static Future<bool> _desktopRoutePush(Uri uri) async {
-    await windowManager.show();
-    await windowManager.focus();
+  static Future<bool> _desktopRoutePush(Uri uri) {
+    WindowController.instance.window
+      ?..show()
+      ..focus();
     return routePush(uri);
   }
 

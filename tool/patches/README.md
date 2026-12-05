@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1
 
 ## `flutter_flutter_ohos_hwc.patch`
 
-作用于**鸿蒙 Flutter SDK**（`CPF-Flutter/flutter_flutter`，分支 `oh-3.44.9-dev`）。
+作用于**鸿蒙 Flutter SDK**（`CPF-Flutter/flutter_flutter`，分支 `oh-3.47.9-dev`，实为 3.47.7）。
 
 - `FlutterPage.ets`（`FlutterSurface`）：主 surface 的合成器背景色由
   「HCPP 开关 / renderFit」决定，改成「本帧有没有可见的平台视图」决定：

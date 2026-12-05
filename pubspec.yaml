@@ -17,11 +17,11 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+6274
+version: 2.2.1+6281
 
 environment:
-  sdk: ">=3.12.2"
-  flutter: ">=3.44.9" # match installed OHOS SDK
+  sdk: ">=3.13.0"
+  flutter: ">=3.47.7" # match installed OHOS SDK
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -36,9 +36,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # Material/Cupertino 改为使用鸿蒙适配的远程 git 版本：material_ui 走本仓库的
-  # fork，cupertino_ui 走 CPF-Flutter/flutter_packages 的 ohos fork，
-  # 二者均支持 TargetPlatform.ohos。
+  # Material/Cupertino 自 Flutter 3.47 起拆成独立 pub 包；material_ui 用
+  # OpenHarmony 适配 fork（内含鸿蒙选择体系与 SDK 补丁等价实现），
+  # cupertino_ui 用鸿蒙 fork 的 git 版本（支持 TargetPlatform.ohos）。
   material_ui:
     git:
       url: https://github.com/HelloZeroNick/material_ui.git
@@ -254,18 +254,26 @@ dependencies:
       ref: master
   web_socket_channel: ^3.0.3
   # image: ^4.7.1
-  # window_manager: ^0.5.1
   win32: ^6.3.0
   # FontUtils 枚举 Windows / Linux 系统字体用（上游 4ca037345 引入）
   ffi: ^2.2.0
-  window_manager:
-    git:
-      url: https://github.com/bggRGjQaUbCoE/window_manager.git
-      path: packages/window_manager
-      ref: main
-  # 上游 2.1.6 升级到 tray_manager ^0.8.0（要求 Dart ^3.13 / Flutter >=3.47），
-  # 鸿蒙 SDK 为 Dart 3.12.2 / Flutter 3.44.9，暂留 0.5.x 及旧 TrayListener 写法
-  tray_manager: ^0.5.3
+  # 上游 2.1.6 起桌面窗口层从 window_manager 0.5 的命令式 API 迁到
+  # nativeapi（window_manager 0.6 只是 nativeapi 的薄封装，旧 API 在
+  # package:window_manager/legacy.dart）。这里跟随上游，以缩小与上游的 diff。
+  #
+  # 平台影响：nativeapi / window_manager 均无鸿蒙实现，与替换前使用的
+  # window_manager fork 情况一致——鸿蒙运行时不会走到（window_manager 至今
+  # 不在 ohos 的 GeneratedPluginRegistrant 里）。
+  #
+  # ⚠️ 关键：nativeapi 底层 cnativeapi 用 build hook 编译 C 库，上游 hook 遇到
+  # ohos 会 throw，而鸿蒙构建强制执行 BuildHooks → 会导致 build hap 失败。
+  # 因此下方 dependency_overrides 把 cnativeapi 指向 packages/cnativeapi
+  # 本地 shim（hook 里对 ohos 直接短路返回）。改动此依赖前务必读该
+  # shim 的 pubspec 注释。
+  window_manager: ^0.6.0
+  nativeapi: ^0.5.5
+  # tray_manager 0.8.0 同样基于 nativeapi，要求 Dart ^3.13 / Flutter >=3.47。
+  tray_manager: ^0.8.0
   # file_picker: ^10.3.3
   file_picker:
     path: packages/file_picker
@@ -304,12 +312,29 @@ dependencies:
   package_info_plus: ">=4.0.0 <11.0.0"
 
 dependency_overrides:
+  # cnativeapi：上游 0.5.10 的本地副本，仅 hook/build.dart 对 ohos 目标短路。
+  #
+  # 为什么必须 override：nativeapi（及 window_manager 0.6 / tray_manager 0.8）
+  # 底层是 cnativeapi，它用 build hook 从 C 源码编译原生库，上游 hook 只认
+  # android/ios/linux/macos/windows，遇到 ohos 会 throw UnsupportedError；
+  # 而鸿蒙构建强制执行 AotOhosAssetBundle -> LinkHooks -> BuildHooks，
+  # 失败即整次 flutter build hap 失败（不是 warning，且 nativeAssets feature
+  # 在 stable 默认开启，无法用 flag 关掉）。
+  #
+  # 上游没有支持 ohos 的 fork（已核对 CPF-Flutter/fluttertpc_dart_native，
+  # 其中只有 jni/jnigen/ffi/native_toolchain_c）。详见
+  # packages/cnativeapi/pubspec.yaml 顶部说明。升级 cnativeapi 时记得同步
+  # 把 hook 的 ohos 短路改回去。
+  #
+  # 退出方式：上游 cnativeapi 支持 ohos 后，删除本 override 与 packages/cnativeapi。
+  cnativeapi:
+    path: packages/cnativeapi
   # 帧率控制：鸿蒙适配
   flutter_displaymode:
     git:
       url: https://github.com/HelloZeroNick/flutter_displaymode.git
       path: .
-  # 强制第三方包里的 material_ui/cupertino_ui 也走远程 git 的鸿蒙 fork 版本
+  # 强制第三方包里的 material_ui/cupertino_ui 也走鸿蒙 fork 版本
   material_ui:
     git:
       url: https://github.com/HelloZeroNick/material_ui.git

@@ -24,7 +24,7 @@ This branch is currently maintained by [dev4harmony/flutter-dev](https://github.
 > [!TIP]
 > The project's compile API level has been raised to 26.0.0. Please download the latest matching IDE and SDK from Huawei's official website to avoid build errors.
 
-- 1. Set up the HarmonyOS Flutter 3.44.9 environment; see [HarmonyOS Flutter 3.44.9](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.44.9-dev).
+- 1. Set up the HarmonyOS Flutter 3.47.7 environment; see [HarmonyOS Flutter oh-3.47.9-dev](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev).
 
 - 1.5. Apply the HarmonyOS rendering patches (run once before the first build; idempotent):
 

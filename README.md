@@ -24,7 +24,7 @@
 > [!TIP]
 > 当前项目编译API已经提升到了26.0.0，请在华为官网下载最新的配套IDE和SDK使用，防止编译异常
 
-- 1、配置鸿蒙flutter3.44.9环境，参考[鸿蒙flutter3.44.9](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.44.9-dev)
+- 1、配置鸿蒙flutter3.47.7环境，参考[鸿蒙flutter3.47.9-dev](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev)
 
 - 1.5、打上鸿蒙渲染相关补丁（首次构建前执行一次，幂等）：
 

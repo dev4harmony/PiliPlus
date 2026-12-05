@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/harmony_adapt/window/content_fullscreen.dart';
 import 'package:PiliPlus/harmony_adapt/window/system_bars.dart';
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
+import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:flutter/services.dart'
     show SystemChrome, SystemUiOverlay, MethodChannel, DeviceOrientation;
@@ -28,17 +29,21 @@ double? harmonyDecorTopInset(
 
 bool _isDesktopFullScreen = false;
 
-@pragma('vm:notify-debugger-on-exception')
 Future<void> enterDesktopFullScreen({bool inAppFullScreen = false}) async {
   if (!inAppFullScreen && !_isDesktopFullScreen) {
-    _isDesktopFullScreen = true;
-    try {
-      // 自由窗口形态交给原生（记状态、可还原），其余形态回退 media_kit 旧实现。
+    // 鸿蒙：自由窗口形态交给原生（记状态、可还原），失败回退 media_kit 旧通道。
+    // nativeapi（WindowController 的底座）无鸿蒙实现，非鸿蒙桌面才能走下面。
+    if (OS.isHarmony) {
       if (await enterContentFullScreen()) return;
-      await const MethodChannel(
-        'com.alexmercerind/media_kit_video',
-      ).invokeMethod('Utils.EnterNativeFullscreen');
-    } catch (_) {}
+      try {
+        await const MethodChannel(
+          'com.alexmercerind/media_kit_video',
+        ).invokeMethod('Utils.EnterNativeFullscreen');
+      } catch (_) {}
+    } else {
+      WindowController.instance.window?.isFullScreen = _isDesktopFullScreen =
+          true;
+    }
   }
 }
 
@@ -46,12 +51,16 @@ Future<void> enterDesktopFullScreen({bool inAppFullScreen = false}) async {
 Future<void> exitDesktopFullScreen() async {
   if (_isDesktopFullScreen) {
     _isDesktopFullScreen = false;
-    try {
+    if (OS.isHarmony) {
       if (await exitContentFullScreen()) return;
-      await const MethodChannel(
-        'com.alexmercerind/media_kit_video',
-      ).invokeMethod('Utils.ExitNativeFullscreen');
-    } catch (_) {}
+      try {
+        await const MethodChannel(
+          'com.alexmercerind/media_kit_video',
+        ).invokeMethod('Utils.ExitNativeFullscreen');
+      } catch (_) {}
+    } else {
+      WindowController.instance.window?.isFullScreen = false;
+    }
   }
 }
 

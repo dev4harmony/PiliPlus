@@ -136,13 +136,8 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
     );
   }
 
-  Future<void> hidePanel([_]) async {
-    if (focusNode.hasFocus) {
-      // TODO(ohos): 上游用 Future.pause（Dart 3.13+），鸿蒙 Dart SDK(3.12) 暂不支持，先用 Future.delayed 等价替换
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (!mounted) return;
-      focusNode.unfocus();
-    }
+  void hidePanel([_]) {
+    if (focusNode.hasFocus) focusNode.unfocus();
     if (ChatBottomPanelType.none == controller.currentPanelType) return;
     controller.updatePanelType(ChatBottomPanelType.none);
   }
