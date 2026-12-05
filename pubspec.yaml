@@ -36,14 +36,18 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # Flutter 3.47 起 Material/Cupertino 被拆成独立 pub 包，上上游已全量迁移。
-  # 鸿蒙 fork 仍在 3.41，这里用仓库内的本地 shim 把这两个包名映射回 SDK 内置
-  # 实现，从而可以原样接受上游的 import 写法（详见 packages/*/pubspec.yaml）。
-  # 鸿蒙升到 3.47 后改回 `^1.0.0` 并删掉 packages/ 下两个目录即可。
+  # Material/Cupertino 改为使用鸿蒙适配的远程 git 版本：material_ui 走本仓库的
+  # fork，cupertino_ui 走 CPF-Flutter/flutter_packages 的 ohos fork，
+  # 二者均支持 TargetPlatform.ohos。
   material_ui:
-    path: packages/material_ui
+    git:
+      url: https://github.com/HelloZeroNick/material_ui.git
+      ref: main
   cupertino_ui:
-    path: packages/cupertino_ui
+    git:
+      url: "https://gitcode.com/CPF-Flutter/flutter_packages.git"
+      path: "packages/cupertino_ui"
+      ref: "oh-3.47.7-dev"
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.9
@@ -230,7 +234,7 @@ dependencies:
   #解压直播消息
   brotli: ^0.6.0
   expandable: ^5.0.1
-  flex_seed_scheme: ^4.0.1
+  flex_seed_scheme: ^5.0.0
   live_photo_maker:
     git:
       url: https://gitcode.com/hxa-flutter/live_photo_maker.git
@@ -305,11 +309,16 @@ dependency_overrides:
     git:
       url: https://github.com/HelloZeroNick/flutter_displaymode.git
       path: .
-  # 强制第三方包里的 material_ui/cupertino_ui 也走本地 shim
+  # 强制第三方包里的 material_ui/cupertino_ui 也走远程 git 的鸿蒙 fork 版本
   material_ui:
-    path: packages/material_ui
+    git:
+      url: https://github.com/HelloZeroNick/material_ui.git
+      ref: main
   cupertino_ui:
-    path: packages/cupertino_ui
+    git:
+      url: "https://gitcode.com/CPF-Flutter/flutter_packages.git"
+      path: "packages/cupertino_ui"
+      ref: "oh-3.47.7-dev"
   meta: ^1.18.3 # 兼容液态玻璃
   device_info_plus:
     git:

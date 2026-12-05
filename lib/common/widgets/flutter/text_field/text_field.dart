@@ -46,6 +46,10 @@ import 'package:material_ui/material_ui.dart'
         SystemContextMenu,
         SpellCheckSuggestionsToolbar,
         SpellCheckConfiguration,
+        // cupertino_ui（ohos fork）自带 CupertinoSpellCheckSuggestionsToolbar；
+        // 本文件用的是 vendored 副本（见 :17 的 cupertino/ import），而
+        // material_ui barrel 经 cupertino_ui 再导出会把 fork 版漏进来，故 hide。
+        CupertinoSpellCheckSuggestionsToolbar,
         TextSelectionGestureDetectorBuilder,
         TextSelectionOverlay,
         TextSelectionGestureDetectorBuilderDelegate,
