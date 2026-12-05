@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// 页面被顶层不透明路由覆盖时，把 [child]（封面图等大图）从树上摘掉、
@@ -8,9 +11,11 @@ import 'package:flutter/widgets.dart';
 /// `TickerMode` 置为 disabled。使用这个信号不需要额外的 NavigatorObserver，
 /// 也不会误伤盖在上面的新页面（新页面的 TickerMode 仍是 enabled）。
 ///
-/// 释放原理：卸载 [child] 后图片的 listener 归零，从 live 降级为普通
-/// keepAlive 缓存条目（不受 100MB/64MB LRU 上限约束，不会自动淘汰），
-/// 所以还需在卸载后的那一帧把 ImageCache 清掉，内存才真正下降。
+/// 释放原理：卸载 [child] 后，`_ImageState` 摘掉 listener 并释放自己的
+/// keepAlive 句柄，但 `ImageCache` 的缓存条目（`_cache` 里的 keepAlive
+/// 条目，受 maximumSizeBytes LRU 约束）还持有一个 completer 句柄，解码图
+/// 不会释放；所以在卸载后的那一帧清一次缓存，条目句柄释放后
+/// `ImageStreamCompleter._maybeDispose` 才会真正 dispose 解码图。
 /// 这里用全局 [ImageCache.clear] 而不是按 key evict：封面的 cache key
 /// 经 cached_network_image_ce 内部 ResizeImage 包装、依赖 MediaQuery
 /// 尺寸，在 widget 侧无法可靠枚举；而仍被上层页面显示的 live 图片
@@ -31,35 +36,47 @@ class RouteCoverGate extends StatefulWidget {
 
 class _RouteCoverGateState extends State<RouteCoverGate> {
   bool _covered = false;
-  bool _purgedThisCover = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // TickerMode.of 建立依赖后，覆盖状态变化会再次触发本方法
+    // TickerMode.valuesOf 建立依赖后，覆盖状态变化会再次触发本方法
     final covered = !TickerMode.valuesOf(context).enabled;
     if (covered == _covered) {
       return;
     }
     _covered = covered;
-    if (covered && !_purgedThisCover) {
-      _purgedThisCover = true;
-      // 等这一帧结束：child 已卸载、listener 已归零、图片已从 live
-      // 降级为缓存条目，此时清理才真正释放解码内存。
+    if (covered) {
+      // 等这一帧结束：child 已卸载、_ImageState 的 listener 与句柄已释放，
+      // 此时清缓存才把缓存条目持有的最后一个 completer 句柄放掉，
+      // 解码图随之 dispose。同一次覆盖多个 Gate 只清一次。
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_covered) {
           return;
         }
+        if (_RouteCoverGateState._purgedThisFrame) {
+          return;
+        }
+        _RouteCoverGateState._purgedThisFrame = true;
+        scheduleMicrotask(() {
+          _RouteCoverGateState._purgedThisFrame = false;
+        });
         final imageCache = PaintingBinding.instance.imageCache;
-        debugPrint(
-          'RouteCoverGate: 页面被覆盖，清图片缓存 '
-          '${imageCache.currentSizeBytes >> 10} KB, '
-          'live=${imageCache.liveImageCount}',
-        );
+        if (kDebugMode) {
+          debugPrint(
+            'RouteCoverGate: 页面被覆盖，清图片缓存 '
+            '${imageCache.currentSizeBytes >> 10} KB, '
+            'live=${imageCache.liveImageCount}',
+          );
+        }
         imageCache.clear();
       });
     }
   }
+
+  /// 同一帧内去重：一页几十个 Gate 各自调度 postFrame，只有第一个真正
+  /// 执行 clear。微任务里复位，保证下一次覆盖仍然生效。
+  static bool _purgedThisFrame = false;
 
   @override
   Widget build(BuildContext context) {
