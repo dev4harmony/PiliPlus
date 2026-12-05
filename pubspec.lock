@@ -1195,7 +1195,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "9d37b6a00aa20979101fe65778029ae4f46a4832"
+      resolved-ref: aefd69c84c351d60c42b2a7b932c05edcb7fa2a1
       url: "https://github.com/HelloZeroNick/material_ui.git"
     source: git
     version: "1.9.0"
@@ -1204,7 +1204,7 @@ packages:
     description:
       path: media_kit
       ref: feat-simple-video
-      resolved-ref: a6605851942f0da9da892496df3094be1bc49a45
+      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.2.3"
@@ -1249,7 +1249,7 @@ packages:
     description:
       path: "libs/ohos/media_kit_libs_ohos"
       ref: feat-simple-video
-      resolved-ref: a6605851942f0da9da892496df3094be1bc49a45
+      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.0.0"
@@ -1258,7 +1258,7 @@ packages:
     description:
       path: "libs/universal/media_kit_libs_video"
       ref: feat-simple-video
-      resolved-ref: a6605851942f0da9da892496df3094be1bc49a45
+      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.0.7"
@@ -1285,7 +1285,7 @@ packages:
     description:
       path: media_kit_video
       ref: feat-simple-video
-      resolved-ref: a6605851942f0da9da892496df3094be1bc49a45
+      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "2.0.1"
