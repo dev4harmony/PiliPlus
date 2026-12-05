@@ -99,7 +99,9 @@ class MainController extends GetxController
   }
 
   final floatingNavBar = Pref.floatingNavBar;
-  final useSideBar = Pref.useSideBar;
+  /// 鸿蒙开启「横屏使用底部导航栏」后禁用侧边栏，横屏同样走底栏/顶栏布局
+  final useSideBar =
+      Pref.useSideBar && !(OS.isHarmony && Pref.hdsLandscapeNavBar);
   final hideSideBarLabel = Pref.hideSideBarLabel;
   final mainTabBarView = Pref.mainTabBarView;
   late final optTabletNav = Pref.optTabletNav;

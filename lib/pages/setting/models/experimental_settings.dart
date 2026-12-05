@@ -34,6 +34,14 @@ List<SettingsModel> experimentalSettings = [
       },
     ),
   SwitchModel(
+    title: '横屏使用底部导航栏',
+    subtitle: '开启后禁用侧边栏，横屏也使用底栏/顶栏',
+    leading: const Icon(Icons.crop_landscape_outlined),
+    setKey: SettingBoxKey.hdsLandscapeNavBar,
+    defaultVal: false,
+    onChanged: (_) => SmartDialog.showToast("重启生效"),
+  ),
+  SwitchModel(
     title: '鸿蒙沉浸光感顶栏',
     subtitle: '鸿蒙6.1以上支持，鸿蒙7以上完整效果\n侧边栏下不显示，不支持调节强度',
     leading: const Icon(Icons.blur_on_outlined),
