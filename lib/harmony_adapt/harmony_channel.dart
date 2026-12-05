@@ -203,28 +203,69 @@ abstract class HarmonyChannel {
   static set onShellTabSwitch(void Function(int)? callback) =>
       _onShellTabSwitch = callback;
 
-  /// 向原生发送壳配置的公共辅助：非鸿蒙直接跳过，静默失败。
-  static Future<void> _invoke(
+  /// 向原生发送壳配置的公共辅助：非鸿蒙直接跳过，静默失败并返回 null。
+  ///
+  /// 同时吞 [MissingPluginException]：旧原生版本没有该 method 时它是
+  /// PlatformException 的子类之外的类型，只 catch 前者会漏出未捕获异常。
+  static Future<T?> _invoke<T>(
     String method, [
     Map<String, Object?>? args,
   ]) async {
-    if (!OS.isHarmony) return;
+    if (!OS.isHarmony) return null;
     try {
-      await _channel.invokeMethod(method, args);
-    } on PlatformException catch (_) {}
+      return await _channel.invokeMethod<T>(method, args);
+    } catch (_) {
+      return null;
+    }
   }
+
+  /// 原生是否支持 HDS 底栏/顶栏（API >= 23）。由原生判定，Dart 不自行查 API
+  /// 版本；null 表示原生尚未应答（旧版本原生没有该字段）。
+  ///
+  /// 原生渲染前还会再校验一次能力，这里只用于让首帧直接画出正确的栏组合。
+  static bool? hdsBarSupported;
+
+  /// 原生是否渲染 HDS 底栏/顶栏：能力未应答时按「支持」乐观处理，让开启过
+  /// 开关的用户首帧就不出现 Flutter 栏——真不支持时原生不会渲染，最坏只是
+  /// 短暂无栏，不会出现双栏。
+  static bool get useNativeShellBars => hdsBarSupported ?? true;
 
   /// 开关鸿蒙智感握姿的原生握持手订阅
   static Future<void> setHoldingHandMonitor(bool enable) =>
       _invoke('setHoldingHandMonitor', {'enable': enable});
 
-  /// 向原生发送 shell 配置（Flutter 侧计算后通知 ArkTS）
-  static Future<void> setShellBars({required bool useNativeTabs}) =>
-      _invoke('setShellBars', {'useNativeTabs': useNativeTabs});
+  /// 向原生发送 shell 配置（Flutter 侧按用户意图算出，原生按能力裁决）。
+  ///
+  /// 底栏与顶栏必须同一条消息：拆开会让 ArkTS 在两个 vsync 里先后见到
+  /// 「只有底栏」和「底栏+顶栏」两套布局。返回原生实际采用的值。
+  static Future<({bool tabs, bool topBar})?> setShellBars({
+    required bool useNativeTabs,
+    required bool useNativeTopBar,
+  }) async {
+    final res = await _invoke<Map>('setShellBars', {
+      'useNativeTabs': useNativeTabs,
+      'useNativeTopBar': useNativeTopBar,
+    });
+    // 旧原生没有返回值：按意图乐观采用，原生渲染闸门会兜住能力不足的情况
+    if (res == null) {
+      return (tabs: useNativeTabs, topBar: useNativeTopBar);
+    }
+    return (
+      tabs: res['tabs'] as bool? ?? false,
+      topBar: res['topBar'] as bool? ?? false,
+    );
+  }
 
-  /// 同步 Navbar 页签（数量与顺序，与设置内「Navbar 编辑」一致）到 ArkTS HdsTabs
-  static Future<void> setNavBarConfig(List<NavigationBarType> bars) =>
-      _invoke('setNavBarConfig', {'tabs': bars.map((e) => e.index).toList()});
+  /// 同步 Navbar 页签（数量与顺序，与设置内「Navbar 编辑」一致）到 ArkTS
+  /// HdsTabs；[activeIndex] 为启动页签在 [bars] 中的序号，与页签表同一条消息
+  /// 落地，避免「按默认表算出的高亮」中间帧。
+  static Future<void> setNavBarConfig(
+    List<NavigationBarType> bars, {
+    required int activeIndex,
+  }) => _invoke('setNavBarConfig', {
+    'tabs': bars.map((e) => e.index).toList(),
+    'activeIndex': activeIndex,
+  });
 
   /// 同步动态页签角标（数量与模式，与 Flutter Badge 一致）到 ArkTS HdsTabs
   static Future<void> setDynamicBadge({
@@ -270,10 +311,6 @@ abstract class HarmonyChannel {
     'foreground': foreground,
     'background': background,
   });
-
-  /// 向原生发送顶栏配置（Flutter 侧计算后通知 ArkTS）
-  static Future<void> setShellTopBar({required bool useNativeTopBar}) =>
-      _invoke('setShellTopBar', {'useNativeTopBar': useNativeTopBar});
 
   /// 批量同步首页顶部数据到 ArkTS 原生顶栏
   static Future<void> setHomeTopBarData({
@@ -709,6 +746,9 @@ abstract class HarmonyChannel {
     try {
       final state = await _channel.invokeMethod<Map>('getWindowState');
       if (state != null) {
+        // 原生一并应答 HDS 能力：Dart 不自行查询 API 版本，首帧据此决定是否
+        // 保留 Flutter 底栏/顶栏。旧原生没有该字段时保持 null（能力未知）。
+        hdsBarSupported = state['hdsBarSupported'] as bool?;
         _windowMode = WindowFacts.isWindowMode =
             state['isWindowMode'] as bool? ?? _windowMode;
         _freeWindowMode = WindowFacts.isFreeWindowMode =

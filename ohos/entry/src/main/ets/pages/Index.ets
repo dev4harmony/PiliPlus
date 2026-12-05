@@ -124,7 +124,7 @@ struct Index {
   /// 自绘标题带会整条盖住这一区域，故只有未显示标题带时才让位。
   @State titleButtonInset: number = 0;
   /// 当前选中的底部 Navbar 页签索引（自定义 tabBar 需自行区分选中态）
-  @State currentNavIndex: number = 0;
+  @StorageLink('navActiveIndex') @Watch('onNavActiveIndexChanged') currentNavIndex: number = 0;
   @State statusBarHeight: number = 0;
   @State categoryCurrentIndex: number = 0;
   @State winWidth: number = 0;
@@ -133,6 +133,9 @@ struct Index {
 
   private categoryController: TabsController = new TabsController();
   private controller: HdsTabsController = new HdsTabsController();
+  /// 初始页签由 navActiveIndex 派生，此时 controller 尚未与 HdsTabs 绑定，
+  /// changeIndex 会被丢弃，需等首个 build 后再补一次
+  private navIndexSyncTimer: number = -1;
   private win: window.Window | null = null;
   private sizeCallback: ((size: window.Size) => void) | null = null;
   private rectCallback: ((opts: window.RectChangeOptions) => void) | null = null;
@@ -258,11 +261,21 @@ struct Index {
     this.rotationMaskTimers = [];
   }
 
+  onNavActiveIndexChanged(): void {
+    this.controller.changeIndex(this.currentNavIndex);
+  }
+
   aboutToAppear(): void {
     this.context.eventHub.on(EVENT_CHANGE_TAB, (index: number) => {
       this.currentNavIndex = index;
       this.controller.changeIndex(index);
     });
+    // 冷启动时 Dart 可能在页面挂载前就写入了 navActiveIndex，@Watch 不会补发，
+    // 这里在首帧后把 controller 对齐一次（补发不存在的 index 是无害空操作）
+    this.navIndexSyncTimer = setTimeout(() => {
+      this.navIndexSyncTimer = -1;
+      this.controller.changeIndex(this.currentNavIndex);
+    }, 0);
 
     window.getLastWindow(this.context).then((w: window.Window) => {
       if (this.disposed) {
@@ -409,6 +422,10 @@ struct Index {
       this.rotationCallback = null;
     }
     this.clearRotationMaskTimers();
+    if (this.navIndexSyncTimer >= 0) {
+      clearTimeout(this.navIndexSyncTimer);
+      this.navIndexSyncTimer = -1;
+    }
   }
 
   @Builder

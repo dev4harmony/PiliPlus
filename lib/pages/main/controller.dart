@@ -21,7 +21,6 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:collection/collection.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
@@ -73,10 +72,20 @@ class MainController extends GetxController
 
   /// 鸿蒙原生 HDS 底栏（API >= 23 时由原生渲染液态玻璃页签栏）
   /// 修改设置后需重启应用生效
-  final RxBool useNativeTabs = false.obs;
+  ///
+  /// 初值同步取自用户意图（Pref）与原生已应答的能力，而不是写死 false：
+  /// 首帧若先画出 Flutter 底栏、再被异步结果撤掉，冷启动就会闪一下。
+  /// 能力由原生判定（见 HarmonyChannel.hdsBarSupported），Dart 不自行查 API 版本。
+  final RxBool useNativeTabs = _hdsBarIntent(Pref.enableHdsBar).obs;
 
   /// 鸿蒙原生顶部沉浸栏（与 useNativeTabs 同开关，API >= 23 时启用）
-  final RxBool useNativeTopBar = false.obs;
+  final RxBool useNativeTopBar = _hdsBarIntent(Pref.enableHdsTopBar).obs;
+
+  /// 用户意图 + 原生能力的合成：只有鸿蒙、开关打开、且原生确认支持 HDS 时
+  /// 才让出对应的 Flutter 栏。能力尚未应答（旧原生）时按支持处理，由原生
+  /// 渲染闸门兜底，最坏只是短暂无栏，不会出现双栏。
+  static bool _hdsBarIntent(bool enabled) =>
+      OS.isHarmony && enabled && HarmonyChannel.useNativeShellBars;
 
   /// 原生顶栏在当前布局下是否真正生效：仅竖屏底栏布局由 ArkTS 渲染顶栏。
   /// 横屏 / 侧栏布局（useBottomNav == false）下 ArkTS 顶栏已被
@@ -177,38 +186,18 @@ class MainController extends GetxController
     }
   }
 
-  /// 鸿蒙：查询 API 版本，结合用户偏好分别计算底栏/顶栏开关，通知 ArkTS
+  /// 鸿蒙：把用户意图交给原生裁决（能力判定、渲染时机都在原生侧），
+  /// 再同步原生栏的内容。没有平台能力查询的 await，不影响首帧。
   Future<void> _initHdsBar() async {
-    if (!OS.isHarmony) {
-      useNativeTabs.value = false;
-      useNativeTopBar.value = false;
-      return;
-    }
-    final sdkApiVersion =
-        (await DeviceInfoPlugin().ohosInfo).sdkApiVersion ?? 0;
-    // 底栏/顶栏均自 API 23（鸿蒙 6.1）起可用：ArkTS 侧 API 26+ 走 Navigation
-    // 标题栏 + ArkUI systemMaterial，API 23~25 走 HdsNavigation 标题栏材质
-    final useHdsBar = Pref.enableHdsBar && sdkApiVersion > 22;
-    final useHdsTopBar = Pref.enableHdsTopBar && sdkApiVersion > 22;
-    useNativeTabs.value = useHdsBar;
-    useNativeTopBar.value = useHdsTopBar;
-    _syncNativeTopBarActive();
-    HarmonyChannel.setShellBars(useNativeTabs: useHdsBar);
-    if (useHdsTopBar) {
-      // 补发初始「非首页页签隐藏顶栏」：ever(selectedIndex) 只在切换时才触发，
-      // 默认启动页设为动态/我的时冷启动不会经过它，顶栏会叠在非首页上，
-      // 切走再切回才消失。须先于 setShellTopBar 下发，否则顶栏先出现再收回。
-      HarmonyChannel.setTopBarTabHidden(
-        navigationBars[selectedIndex.value] != NavigationBarType.home,
-      );
-    }
-    HarmonyChannel.setShellTopBar(useNativeTopBar: useHdsTopBar);
-    // 同步 Navbar 页签数量与顺序到原生 HDS 底栏（与设置内 Navbar 编辑一致）
-    if (useHdsBar) {
+    // 先塞满内容（页签表 / 角标 / 材质 / 顶栏显隐），再让原生决定渲染哪几条：
+    // 这些消息在栏未启用时是惰性的，而反过来（先启用再补内容）会让原生先用
+    // 默认页签表画一帧。
+    if (useNativeTabs.value) {
       HarmonyChannel.setTabMaterialLevel(Pref.hdsTabMaterialLevel);
-      HarmonyChannel.setNavBarConfig(navigationBars);
-      HarmonyChannel.changeTabIndex(Pref.defaultHomePage.index);
-      // 初始动态角标（数量与模式）同步到原生 HDS 底栏
+      HarmonyChannel.setNavBarConfig(
+        navigationBars,
+        activeIndex: selectedIndex.value,
+      );
       if (hasDyn) {
         HarmonyChannel.setDynamicBadge(
           count: dynCount.value,
@@ -216,11 +205,26 @@ class MainController extends GetxController
         );
       }
     }
-    // 首页分类标签与顶栏设置同步到原生
-    if (useHdsTopBar && hasHome) {
-      // 补发初始「当前是否为首页」状态：ever(selectedIndex) 只在切换时才触发，
-      // 冷启动不切页签时 ArkTS 端 topBarIsHome 保持 false，导致 dialog 隐藏
-      // 顶栏的宽高比分流失效。
+    if (useNativeTopBar.value) {
+      HarmonyChannel.setTopBarTabHidden(
+        navigationBars[selectedIndex.value] != NavigationBarType.home,
+      );
+    }
+    // 底栏与顶栏同一条消息下发，原生据此决定渲染哪几条，并回传实际结果
+    final decided = await HarmonyChannel.setShellBars(
+      useNativeTabs: useNativeTabs.value,
+      useNativeTopBar: useNativeTopBar.value,
+    );
+    if (decided != null) {
+      useNativeTabs.value = decided.tabs;
+      useNativeTopBar.value = decided.topBar;
+      _syncNativeTopBarActive();
+    }
+    // 顶栏内容依赖首页控制器，放在能力裁决之后
+    if (useNativeTopBar.value && hasHome) {
+      // 补发初始「当前是否为首页」：ever(selectedIndex) 只在切换时触发，
+      // 冷启动不切页签时 ArkTS 端 topBarIsHome 保持 false，dialog 隐藏顶栏的
+      // 宽高比分流会失效。
       HarmonyChannel.setTopBarIsHome(
         navigationBars[selectedIndex.value] == NavigationBarType.home,
       );
@@ -229,11 +233,11 @@ class MainController extends GetxController
         hideTopBar: homeController.hideTopBar,
         activeIndex: homeController.tabController.index,
       );
-      // 初始头像（登录态）
       HarmonyChannel.setHomeFaceUrl(
-        accountService.isLogin.value ? '${accountService.face.value}@200w_200h_10q.webp' : '',
+        accountService.isLogin.value
+            ? '${accountService.face.value}@200w_200h_10q.webp'
+            : '',
       );
-      // 初始搜索默认词（若已在异步拉取中就绪）
       if (homeController.enableSearchWord &&
           homeController.defaultSearch.value.isNotEmpty) {
         HarmonyChannel.setHomeSearchText(homeController.defaultSearch.value);

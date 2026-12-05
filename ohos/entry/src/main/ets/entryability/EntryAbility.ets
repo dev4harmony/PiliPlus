@@ -111,6 +111,12 @@ export default class EntryAbility extends FlutterAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
     AppStorage.setOrCreate('shellBarsHidden', false);
     AppStorage.setOrCreate('__scrollHidden', false);
+    // AppStorage 是进程级的：引擎重建 / 热重启后新 Dart 会话会重新下发，
+    // 先复位所有原生栏开关，避免残留的 true 让原生栏与 Flutter 栏同时出现
+    AppStorage.setOrCreate('useNativeTabs', false);
+    AppStorage.setOrCreate('useNativeTopBar', false);
+    AppStorage.setOrCreate('navTabs', [0, 1, 2]);
+    AppStorage.setOrCreate('navActiveIndex', 0);
 
     // 看门狗主动重启后的恢复：重启前把当前播放状态落盘，这里在新进程里取回并
     // 交给 PlaybackStateStore.pending；Dart 首帧后 getPendingContinuation 取走，

@@ -27,9 +27,15 @@ import { MotionHand } from "../common/MotionHand";
 import { windowChrome } from "../window/WindowChrome";
 import { SafeAreaInsets, WindowSnapshot, windowState } from "../window/WindowState";
 
+/// HDS 底栏/顶栏的最低 API 版本（鸿蒙 6.1）。Dart 侧不再自行查询 API 版本，
+/// 一律以原生判定为准。
+export const HDS_MIN_API: number = 23;
+
 export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   private channel: MethodChannel | null = null;
   private lastWindow: window.Window | null = null;
+  /// UIAbilityContext：插件类里 getContext() 不保证可用，由 onAttachedToAbility 注入
+  private lastAbilityContext: common.UIAbilityContext | null = null;
   /// 当前底部页签是否为首页（由 Flutter 同步）。
   /// 用于 dialog 隐藏/显示顶栏时的多级分支判断。
   private topBarIsHome: boolean = false;
@@ -54,10 +60,12 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
   onAttachedToAbility(binding: AbilityPluginBinding): void {
     // 长时任务只能由 UIAbility 申请；纯 TS 类里 getContext(this) 返回
     // undefined，必须用这里的 ability context
-    BackgroundTask.init(binding.getAbility().context as common.UIAbilityContext);
+    this.lastAbilityContext = binding.getAbility().context as common.UIAbilityContext;
+    BackgroundTask.init(this.lastAbilityContext);
   }
 
   onDetachedFromAbility(): void {
+    this.lastAbilityContext = null;
   }
 
   onAttachedToEngine(binding: FlutterPluginBinding): void {
@@ -277,10 +285,13 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         const isFloating = status == window.WindowStatusType.FLOATING;
         // ArkTS 不允许无类型对象字面量（arkts-no-untyped-obj-literals），
         // 显式声明为 Record 再填值
-        const state: Record<string, boolean> = {
+        const state: Record<string, Object> = {
           'isFloatingWindow': isFloating,
           'isWindowMode': isFloating || status == window.WindowStatusType.SPLIT_SCREEN,
           'isFreeWindowMode': this.readFreeWindowMode(),
+          // HDS 底栏/顶栏能力。Dart 不自行查询 API 版本，只读这一项决定首帧
+          // 是否保留 Flutter 栏；原生仍是最终裁决方（见 setShellBars）。
+          'hdsBarSupported': deviceInfo.sdkApiVersion >= HDS_MIN_API,
         };
         this.startFreeWindowModeListener();
         result.success(state);
@@ -334,14 +345,21 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         break;
       }
       case "setShellBars": {
-        if (deviceInfo.sdkApiVersion < 23) {
-          result.success(true);
-          break;
-        }
-        const useNativeTabs: boolean = call.argument('useNativeTabs') ?? false;
-        console.log(`is use native tabs: ${useNativeTabs}`);
+        // 底栏与顶栏必须同一条消息落地：拆开发会让 Index 在两个 vsync 里
+        // 先后见到「只有底栏」和「底栏+顶栏」两套布局。
+        const intentTabs: boolean = call.argument('useNativeTabs') ?? false;
+        const intentTopBar: boolean = call.argument('useNativeTopBar') ?? false;
+        const supported: boolean = deviceInfo.sdkApiVersion >= HDS_MIN_API;
+        const useNativeTabs: boolean = supported && intentTabs;
+        const useNativeTopBar: boolean = supported && intentTopBar;
+        console.log(`shell bars: intent(${intentTabs},${intentTopBar}) -> (${useNativeTabs},${useNativeTopBar}) api=${deviceInfo.sdkApiVersion}`);
         AppStorage.setOrCreate('useNativeTabs', useNativeTabs);
-        result.success(true);
+        AppStorage.setOrCreate('useNativeTopBar', useNativeTopBar);
+        const applied: Record<string, boolean> = {
+          'tabs': useNativeTabs,
+          'topBar': useNativeTopBar,
+        };
+        result.success(applied);
         break;
       }
       case "setNavBarConfig": {
@@ -352,6 +370,12 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         // 底部 Navbar 页签（NavigationBarType 索引），与设置内 Navbar 编辑一致
         const tabs: number[] = call.argument('tabs') ?? [0, 1, 2];
         AppStorage.setOrCreate('navTabs', tabs);
+        // 启动页签与页签表必须同一条消息落地，否则会出现「按默认表算出的
+        // 高亮」中间帧。索引对应 navigationBars（已按 Navbar 编辑排序）。
+        const activeIndex: number = call.argument('activeIndex') ?? -1;
+        if (activeIndex >= 0) {
+          AppStorage.setOrCreate('navActiveIndex', activeIndex);
+        }
         result.success(true);
         break;
       }
@@ -451,14 +475,11 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         break;
       }
       case "setShellTopBar": {
-        // API 23~25 由 HdsNavigation 承载，API 26+ 由 Navigation 承载（见 Index.ets）
-        if (deviceInfo.sdkApiVersion < 23) {
-          result.success(true);
-          break;
-        }
-        const useNativeTopBar: boolean = call.argument('useNativeTopBar') ?? false;
+        // 兼容旧 Dart：顶栏同样受能力约束，与 setShellBars 同一口径。
+        const intent: boolean = call.argument('useNativeTopBar') ?? false;
+        const useNativeTopBar: boolean = intent && deviceInfo.sdkApiVersion >= HDS_MIN_API;
         AppStorage.setOrCreate('useNativeTopBar', useNativeTopBar);
-        result.success(true);
+        result.success(useNativeTopBar);
         break;
       }
       case "setHomeTopBarData": {
@@ -666,8 +687,10 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
 
 
   public changeTabIndex(index: number): void {
-    const context = getContext() as common.UIAbilityContext;
-    context.eventHub.emit('EVENT_CHANGE_TAB', index);
+    // 与 navTabs 同源：声明式落 AppStorage，避免 Index 尚未挂载时 eventHub
+    // 无人接收（getContext() 在插件类里也不保证拿得到 UIAbilityContext）
+    AppStorage.setOrCreate('navActiveIndex', index);
+    this.lastAbilityContext?.eventHub.emit('EVENT_CHANGE_TAB', index);
   }
 
   public onFloatingWindowChange(isFloatingWindow: boolean) {
