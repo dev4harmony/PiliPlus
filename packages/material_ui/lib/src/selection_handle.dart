@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/widgets.dart' show ScrollEndNotification, ScrollNotification, ScrollUpdateNotification;
 import 'package:flutter/material.dart' hide SelectionArea;
 import 'package:material_ui/src/ohos_selection_theme.dart';
+import 'package:material_ui/src/selection_coverage.dart';
 import 'package:material_ui/src/selection_haptics.dart';
 
 /// 鸿蒙（`TargetPlatform.ohos`）下的文本选择手柄：**杆 + 球**造型。
@@ -79,7 +81,7 @@ class OhosTextSelectionHandleControls extends MaterialTextSelectionControls
     final Color background = theme.scaffoldBackgroundColor;
     final Size size = getHandleSize(textHeight);
 
-    return SizedBox.fromSize(
+    final Widget handle = SizedBox.fromSize(
       size: size,
       child: _HapticHandle(
         child: GestureDetector(
@@ -101,6 +103,17 @@ class OhosTextSelectionHandleControls extends MaterialTextSelectionControls
         ),
       ),
     );
+
+    // 手柄所在行被其他组件完全盖住时隐藏（见 selection_coverage.dart）。
+    // 外面那层 [SelectionChromeScope] 同时让覆盖检测认出「这是自己人」，
+    // 不会把另一个手柄当成遮住文字的东西。
+    return SelectionChromeScope(
+      child: _RowCoverageAwareHandle(
+        type: type,
+        lineHeight: textHeight,
+        child: handle,
+      ),
+    );
   }
 
   @override
@@ -113,6 +126,192 @@ class OhosTextSelectionHandleControls extends MaterialTextSelectionControls
       TextSelectionHandleType.right => metrics.rightAnchor,
       TextSelectionHandleType.collapsed => metrics.collapsedAnchor,
     };
+  }
+}
+
+/// 按「本行是否被其他组件完全覆盖」决定是否显示手柄。
+///
+/// 手柄由 SDK 的 Overlay 直接构建、直接贴到选区端点上，本包没有插入点去改它的
+/// 位置；但可以在**它自己布局完成之后**读到它的全局矩形，据此判断这一行有没有被
+/// 上层组件盖住，盖住就整体隐藏（[Visibility] 保留占位，避免改变 overlay 尺寸）。
+///
+/// 判定放在下一帧（`addPostFrameCallback`）而不是 build 里：覆盖检测要做命中测试，
+/// 必须等本帧渲染树（含手柄自身、含页面滚动后的新位置）稳定下来。
+class _RowCoverageAwareHandle extends StatefulWidget {
+  const _RowCoverageAwareHandle({
+    required this.type,
+    required this.lineHeight,
+    required this.child,
+  });
+
+  /// 手柄类型：起手柄的球挂在行上方，止手柄/折叠光标挂在行下方，
+  /// 所以「代表这一行」的那段矩形要按类型挑。
+  final TextSelectionHandleType type;
+
+  /// 文本行高（手柄几何与「哪一段是文字行」都依赖它）。
+  final double lineHeight;
+
+  /// 真正的手柄内容。
+  final Widget child;
+
+  @override
+  State<_RowCoverageAwareHandle> createState() =>
+      _RowCoverageAwareHandleState();
+}
+
+class _RowCoverageAwareHandleState extends State<_RowCoverageAwareHandle> {
+  bool _covered = false;
+
+  /// 本轮是否已经安排过检测，避免一帧内重复排。
+  bool _checkScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleCheck();
+    // 滚动结束 / 主动请求时立刻重查（见 SelectionCoverageSignal 的说明）。
+    SelectionCoverageSignal.instance.addListener(_scheduleCheck);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scheduleCheck();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    SelectionCoverageSignal.instance.removeListener(_scheduleCheck);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_RowCoverageAwareHandle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleCheck();
+  }
+
+  /// 滚动/布局导致位置变化的通知入口。
+
+  void _scheduleCheck() {
+    if (_checkScheduled) {
+      return;
+    }
+    _checkScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkScheduled = false;
+      if (!mounted) {
+        return;
+      }
+      _recheck();
+      // 再约下一帧：覆盖状态可能因为上层组件出现/消失而变化，而本 widget 不会重建。
+      _scheduleCheck();
+    });
+  }
+
+  void _recheck() {
+    final RenderObject? renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) {
+      return;
+    }
+    // 手柄盒子：定位到「球」那一端所在的文字行。
+    // 起手柄球在行上方、杆压在行上；止手柄/折叠光标杆压在行上、球在行下方。
+    // 无论哪种，**杆覆盖的那一段就是这一行的文字**，所以取杆的范围做检测。
+    final Rect handleRect =
+        renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    final OhosHandleMetrics metrics = OhosHandleMetrics.forLineHeight(
+      widget.lineHeight,
+    );
+    final double barTop;
+    final double barBottom;
+    if (widget.type == TextSelectionHandleType.left) {
+      barTop = handleRect.top + metrics.startBarTop;
+      barBottom = handleRect.top + metrics.startBarBottom;
+    } else {
+      barTop = handleRect.top + metrics.endBarTop;
+      barBottom = handleRect.top + metrics.endBarBottom;
+    }
+    if (!(barBottom > barTop)) {
+      return;
+    }
+    final Rect rowRect = Rect.fromLTRB(
+      handleRect.left,
+      barTop,
+      handleRect.right,
+      barBottom,
+    );
+    // 用**文字段落**的矩形做命中测试；手柄自己的盒子在 Overlay 最上层，
+    // 拿它做命中测试只会命中它自己，看不到下层有没有被盖住。
+    final RenderObject? paragraph = SelectionTextRegistry.paragraphAt(rowRect);
+
+    if (paragraph == null) {
+      return;
+    }
+    final Rect? textRect = SelectionTextRegistry.textRectOf(
+      paragraph,
+      rowRect.center.dy,
+    );
+
+    if (textRect == null) {
+      return;
+    }
+    final bool covered = isTextRectCoveredByOthers(
+      textRect,
+      _viewId(),
+      paragraph: paragraph,
+    );
+
+    if (covered != _covered) {
+      setState(() => _covered = covered);
+    }
+  }
+
+
+
+  /// 每帧检查一次。
+  ///
+  /// 不能只在 `didUpdateWidget` 里查：本手柄的 widget 不会因为「页面上多了一层浮层」
+  /// 而重建，那样盖住之后手柄仍然留在原地。逐帧比对代价很小（三个命中测试），
+  /// 换了别的时刻才能及时发现「盖住」与「露出来」。
+  void _handleFrame(Duration _) {
+    if (!mounted) {
+      return;
+    }
+    _recheck();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _scheduleCheck();
+      }
+    });
+  }
+
+  /// 命中测试必须落到本控件所在的 View（分屏 / 多窗口时不止一个）。
+  int _viewId() => View.of(context).viewId;
+
+  @override
+  Widget build(BuildContext context) {
+    // 不能直接返回 SizedBox.shrink：一旦尺寸变化，SDK 的 overlay 会重排，
+    // 覆盖判定又会跟着变，容易出现「闪一下就没」。保留占位、只藏起来。
+    //
+    // 外层挂 [NotificationListener]：**滚动是覆盖状态变化的主要来源**（页面滑走
+    // 之后，原来遮着的浮层可能露出手柄，或反之），而滚动不会让本 widget 重建、
+    // 逐帧轮询在真实滚动里也不可靠（合成器驱动，帧回调可能被合并/跳过）。
+    // 滚动一结束就立刻重查一次，保证「滑动完成后」的结果是对的。
+    return NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification notification) {
+        if (notification is ScrollEndNotification ||
+            notification is ScrollUpdateNotification) {
+          _scheduleCheck();
+        }
+        return false;
+      },
+      child: Visibility(
+        visible: !_covered,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: widget.child,
+      ),
+    );
   }
 }
 

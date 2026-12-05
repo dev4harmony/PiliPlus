@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/src/ohos_selection_theme.dart';
+import 'package:material_ui/src/selection_coverage.dart';
 
 /// 鸿蒙（OpenHarmony）样式的选中文字工具栏。
 ///
@@ -35,6 +36,10 @@ class OhosTextSelectionToolbar extends StatefulWidget {
     required this.gapAbove,
     required this.gapBelow,
     required this.buttonItems,
+    this.isRowAboveCovered = false,
+    this.isRowBelowCovered = false,
+    this.coverageOf,
+    this.anchorsOf,
   });
 
   /// 横向锚点：选区**两端**的 x 中点（不是包围盒中心，多行选区时两者不同）。
@@ -64,6 +69,32 @@ class OhosTextSelectionToolbar extends StatefulWidget {
   /// 但 [ContextMenuButtonItem.label] 优先。
   final List<ContextMenuButtonItem> buttonItems;
 
+  /// 选区**首行**（上方那条）是否被其他组件盖住。
+  ///
+  /// 盖住时菜单即使从上方排也会压在被遮的内容上、且离看得见的文字很远，
+  /// 因此改为放到选区**下方**（见 [OhosTextSelectionToolbarLayoutDelegate]）。
+  final bool isRowAboveCovered;
+
+  /// 选区**末行**（下方那条）是否被其他组件盖住。
+  ///
+  /// 上方放不下、本来要翻到下方时，若下方也被盖住，就退回上方 —— 两害相权，
+  /// 至少挨着仍然可见的那一行。
+  final bool isRowBelowCovered;
+
+  /// 滚动后重新取上方/下方覆盖状态的回调（可选）。
+  ///
+  /// 传了它的话，菜单在滚动结束时会重新问一次，而不是一直沿用弹出那一刻的结论：
+  /// 选区在页面里会随滚动移动，弹出时没被遮住的那一行，滚几下可能就滑到浮层下面了。
+  final ({bool above, bool below}) Function()? coverageOf;
+
+  /// 滚动后重新取**锚点**的回调（可选）。
+  ///
+  /// 锚点（[anchorX] / [anchorTop] / [anchorBottom]）是弹出那一刻算出来的静态值；
+  /// 页面一滚，选区在屏幕上的位置就变了，菜单却还钉在旧位置。传了它之后，菜单
+  /// 会在滚动结束时重算一次锚点，跟着选区一起移动。
+  final ({double anchorX, double anchorTop, double anchorBottom}) Function()?
+      anchorsOf;
+
   @override
   State<OhosTextSelectionToolbar> createState() =>
       _OhosTextSelectionToolbarState();
@@ -73,6 +104,57 @@ class _OhosTextSelectionToolbarState extends State<OhosTextSelectionToolbar> {
   /// 二级菜单（右侧被收起的项）是否展开。
   bool _overflowOpen = false;
 
+  /// 实时的覆盖状态：优先用 [OhosTextSelectionToolbar.coverageOf] 现取，
+  /// 取不到才退回构造时传入的静态值（滚动后两者会不一样）。
+  late bool _aboveCovered = widget.isRowAboveCovered;
+  late bool _belowCovered = widget.isRowBelowCovered;
+
+  /// 实时的锚点：滚动后重算，取不到就用构造时的静态值。
+  late double _anchorX = widget.anchorX;
+  late double _anchorTop = widget.anchorTop;
+  late double _anchorBottom = widget.anchorBottom;
+
+  @override
+  void initState() {
+    super.initState();
+    // 页面滚动会改变「哪一行被遮住」，而菜单不重建；订阅信号后刷新。
+    SelectionCoverageSignal.instance.addListener(_refreshCoverage);
+  }
+
+  @override
+  void dispose() {
+    SelectionCoverageSignal.instance.removeListener(_refreshCoverage);
+    super.dispose();
+  }
+
+  void _refreshCoverage() {
+    // 先刷新锚点：滚动后选区在屏幕上的位置变了，菜单要跟着走。
+    final ({double anchorX, double anchorTop, double anchorBottom}) Function()?
+        anchorsOf =
+        widget.anchorsOf;
+    if (anchorsOf != null) {
+      final ({double anchorX, double anchorTop, double anchorBottom}) next =
+          anchorsOf();
+      _anchorX = next.anchorX;
+      _anchorTop = next.anchorTop;
+      _anchorBottom = next.anchorBottom;
+    }
+
+    final ({bool above, bool below}) Function()? read = widget.coverageOf;
+    if (read != null) {
+      final ({bool above, bool below}) next = read();
+      _aboveCovered = next.above;
+      _belowCovered = next.below;
+    }
+
+    if (!mounted) {
+      return;
+    }
+    // 无条件重建：锚点可能只变了不到一个像素，但那正是「跟着滚动移动」的表现，
+    // 不能拿覆盖标志做去重条件（否则滚动时菜单不动）。
+    setState(() {});
+  }
+
   @override
   void didUpdateWidget(OhosTextSelectionToolbar oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -81,6 +163,11 @@ class _OhosTextSelectionToolbarState extends State<OhosTextSelectionToolbar> {
     if (!listEquals(widget.buttonItems, oldWidget.buttonItems)) {
       _overflowOpen = false;
     }
+    _aboveCovered = widget.isRowAboveCovered;
+    _belowCovered = widget.isRowBelowCovered;
+    _anchorX = widget.anchorX;
+    _anchorTop = widget.anchorTop;
+    _anchorBottom = widget.anchorBottom;
   }
 
   @override
@@ -106,15 +193,25 @@ class _OhosTextSelectionToolbarState extends State<OhosTextSelectionToolbar> {
     // 收起态高度是定值（37），据此先判断菜单该放上方还是下方；展开态沿用同一方向，
     // 只让胶囊朝「远离选区」的一端长高，视觉上不会有跳变。
     const double closedHeight = OhosSelectionTheme.menuToolbarHeight;
-    final double aboveRoom = widget.anchorTop - widget.gapAbove - safeTop;
-    final bool isAbove = aboveRoom >= closedHeight;
+    final double aboveRoom = _anchorTop - widget.gapAbove - safeTop;
+    final double belowRoom = media.size.height -
+        safeBottom -
+        (widget.anchorBottom + widget.gapBelow);
+    // 方向规则（相对 SDK 的两处差别）：
+    // 1. 上方那条被盖住 → 直接放下方（反之亦然）；
+    // 2. 两边都没被盖住，才按原生规则「上方放得下就放上方」；
+    // 3. 两边都被盖住 → 仍按原生规则，至少位置稳定不乱跳。
+    final bool isAbove;
+    if (_aboveCovered && !_belowCovered) {
+      isAbove = false;
+    } else if (_belowCovered && !_aboveCovered) {
+      isAbove = true;
+    } else {
+      isAbove = aboveRoom >= closedHeight;
+    }
     final double availableHeight = math.max(
       closedHeight,
-      isAbove
-          ? aboveRoom
-          : media.size.height -
-                safeBottom -
-                (widget.anchorBottom + widget.gapBelow),
+      isAbove ? aboveRoom : belowRoom,
     );
 
     // 项之间的间距由自定义 layout 统一处理（`OhosSelectionTheme.menuButtonSpacing`），
@@ -187,21 +284,26 @@ class _OhosTextSelectionToolbarState extends State<OhosTextSelectionToolbar> {
 
     // 出场只有淡入淡出，由 SDK 的 `_SelectionToolbarWrapper` 里的 FadeTransition 驱动
     // （`SelectionOverlay.fadeDuration` = 150ms，改不了也不改 SDK），这里不叠任何动画。
-    return CustomSingleChildLayout(
-      delegate: OhosTextSelectionToolbarLayoutDelegate(
-        anchorX: widget.anchorX,
-        anchorTop: widget.anchorTop,
-        anchorBottom: widget.anchorBottom,
-        gapAbove: widget.gapAbove,
-        gapBelow: widget.gapBelow,
-        safeTop: safeTop,
-        safeBottom: safeBottom,
-        sideLimit: OhosSelectionTheme.menuSafeSpacing,
-        maxWidth: maxWidth,
-        isAbove: isAbove,
-        availableHeight: availableHeight,
+    //
+    // 外层包 [SelectionChromeScope]：命中测试要能认出「这条工具栏是自己人」，
+    // 否则覆盖检测会把工具栏自身当成压住文字的那个组件。
+    return SelectionChromeScope(
+      child: CustomSingleChildLayout(
+        delegate: OhosTextSelectionToolbarLayoutDelegate(
+          anchorX: _anchorX,
+          anchorTop: _anchorTop,
+          anchorBottom: _anchorBottom,
+          gapAbove: widget.gapAbove,
+          gapBelow: widget.gapBelow,
+          safeTop: safeTop,
+          safeBottom: safeBottom,
+          sideLimit: OhosSelectionTheme.menuSafeSpacing,
+          maxWidth: maxWidth,
+          isAbove: isAbove,
+          availableHeight: availableHeight,
+        ),
+        child: capsule,
       ),
-      child: capsule,
     );
   }
 

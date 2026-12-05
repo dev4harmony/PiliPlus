@@ -6,6 +6,7 @@ import 'package:material_ui/src/selection_haptics.dart';
 import 'package:material_ui/src/selection_handle.dart';
 import 'package:material_ui/src/selection_magnifier.dart';
 import 'package:material_ui/src/selection_menu.dart';
+import 'package:material_ui/src/selection_scroll_guard.dart';
 import 'package:material_ui/src/selection_platform.dart';
 
 /// 空断言兜底的 [SelectionArea]：行为与 SDK 版本一致，只替换默认的上下文菜单构造器。
@@ -95,9 +96,16 @@ class SelectionArea extends StatelessWidget {
       // 手指所在那一行，让“整段被选中”变回“选到手指那一行”。
       child: EdgeClampingSelectionScope(
         // 三击选中整段后重弹菜单用，和 SDK 的三击分支保持一致所需的 state 包装。
-        contextMenuBuilder: (BuildContext context, SelectableRegionState state) =>
-            _buildContextMenu(context, state, contextMenuBuilder),
-        child: child,
+        contextMenuBuilder:
+            (BuildContext context, SelectableRegionState state) =>
+                _buildContextMenu(context, state, contextMenuBuilder),
+        // 横向可滚动容器（横向列表、轮播、横向 Tab）里，SDK 的触摸横向识别器会
+        // eager-victory 抢走手势、却做不出任何选区，导致横向完全滑不动。
+        // 这里只**旁路驱动**滚动，不去抢竞技场（见 selection_scroll_guard.dart）。
+        child: HorizontalScrollPriorityGuard(
+          enabled: isOhosPlatform && hasHorizontalScrollableAncestor(context),
+          child: child,
+        ),
       ),
     );
   }

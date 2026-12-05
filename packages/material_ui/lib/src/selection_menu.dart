@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/src/ohos_selection_theme.dart';
+import 'package:material_ui/src/selection_coverage.dart';
 import 'package:material_ui/src/selection_platform.dart';
 import 'package:material_ui/src/selection_toolbar.dart';
 
@@ -347,11 +348,25 @@ Widget? _buildOhosToolbarForEditableText(
 /// （发布动态 / 发布评论的输入框就走这里）。
 ///
 /// 非鸿蒙或端点为空时返回 null，调用方退回自己的 Material 菜单。
+/// 取某个渲染对象所在的 View id（命中测试必须落到同一个 View）。
+int _viewIdOf(RenderObject renderObject) {
+  RenderObject? current = renderObject;
+  while (current != null) {
+    if (current is RenderView) {
+      final Object id = current.flutterView.viewId;
+      return id is int ? id : 0;
+    }
+    current = current.parent;
+  }
+  return 0;
+}
+
 Widget? buildOhosTextSelectionToolbar({
   required RenderBox renderBox,
   required List<TextSelectionPoint> endpoints,
   required double lineHeight,
   required List<ContextMenuButtonItem> buttonItems,
+  int? viewId,
 }) {
   if (!isOhosPlatform || endpoints.isEmpty) {
     return null;
@@ -360,6 +375,22 @@ Widget? buildOhosTextSelectionToolbar({
     renderBox: renderBox,
     selectionEndpoints: endpoints,
     lineHeight: lineHeight,
+  );
+  // 首行/末行是否被其他组件盖住：盖住的那一侧不放菜单（见
+  // OhosTextSelectionToolbar.isRowAboveCovered 的说明）。
+  final int resolvedViewId = viewId ?? _viewIdOf(renderBox);
+  final double height = lineHeight > 0 ? lineHeight : 0;
+  final Rect field = Rect.fromPoints(
+    renderBox.localToGlobal(Offset.zero),
+    renderBox.localToGlobal(renderBox.size.bottomRight(Offset.zero)),
+  );
+  final bool aboveCovered = isRowFullyCoveredByOthers(
+    Rect.fromLTRB(field.left, anchors.anchorTop, field.right, anchors.anchorTop + height),
+    resolvedViewId,
+  );
+  final bool belowCovered = isRowFullyCoveredByOthers(
+    Rect.fromLTRB(field.left, anchors.anchorBottom - height, field.right, anchors.anchorBottom),
+    resolvedViewId,
   );
   return OhosTextSelectionToolbar(
     anchorX: anchors.anchorX,
@@ -377,6 +408,53 @@ Widget? buildOhosTextSelectionToolbar({
         OhosSelectionTheme.menuSpacingWithText +
         OhosSelectionTheme.handleOuterDiameter,
     buttonItems: buttonItems,
+    isRowAboveCovered: aboveCovered,
+    isRowBelowCovered: belowCovered,
+    // 滚动后选区会移动：锚点必须重算，否则菜单还钉在弹出时的旧位置。
+    anchorsOf: () {
+      final OhosToolbarAnchors live = ohosToolbarAnchors(
+        renderBox: renderBox,
+        selectionEndpoints: endpoints,
+        lineHeight: lineHeight,
+      );
+      return (
+        anchorX: live.anchorX,
+        anchorTop: live.anchorTop,
+        anchorBottom: live.anchorBottom,
+      );
+    },
+    // 滚动后选区会移动，覆盖状态得重新问：「弹出那一刻的结论」很快就过期了。
+    coverageOf: () {
+      final Rect liveField = Rect.fromPoints(
+        renderBox.localToGlobal(Offset.zero),
+        renderBox.localToGlobal(renderBox.size.bottomRight(Offset.zero)),
+      );
+      final OhosToolbarAnchors live = ohosToolbarAnchors(
+        renderBox: renderBox,
+        selectionEndpoints: endpoints,
+        lineHeight: lineHeight,
+      );
+      return (
+        above: isRowFullyCoveredByOthers(
+          Rect.fromLTRB(
+            liveField.left,
+            live.anchorTop,
+            liveField.right,
+            live.anchorTop + height,
+          ),
+          resolvedViewId,
+        ),
+        below: isRowFullyCoveredByOthers(
+          Rect.fromLTRB(
+            liveField.left,
+            live.anchorBottom - height,
+            liveField.right,
+            live.anchorBottom,
+          ),
+          resolvedViewId,
+        ),
+      );
+    },
   );
 }
 

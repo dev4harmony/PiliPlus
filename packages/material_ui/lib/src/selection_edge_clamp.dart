@@ -14,6 +14,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/src/compat/paragraph.dart' as compat;
+import 'package:material_ui/src/selection_coverage.dart';
 import 'package:material_ui/src/selection_haptics.dart';
 import 'package:material_ui/src/selection_menu.dart';
 
@@ -123,6 +124,8 @@ class EdgeClampingSelectionContainerDelegate extends StaticSelectionContainerDel
       _paragraphsDirty = true;
     }
     final SelectionResult result = super.dispatchSelectionEvent(event);
+    // 选区/滚动变化后段落集合可能已变（懒加载、折叠展开），重新登记给覆盖检测用。
+    SelectionTextRegistry.update(_paragraphs());
     final String? text =
         event is ClearSelectionEvent ? null : getSelectedContent()?.plainText;
     SelectionMenuSelectionCache.record(text);
@@ -502,6 +505,12 @@ class _EdgeClampingSelectionScopeState extends State<EdgeClampingSelectionScope>
     GestureBinding.instance.pointerRouter.addGlobalRoute(
       _handleGlobalPointerEvent,
     );
+    // 覆盖检测要判断「命中的是不是文字本身」，靠这里把本作用域的段落登记进去。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        SelectionTextRegistry.update(_paragraphs());
+      }
+    });
   }
 
   @override
@@ -511,14 +520,26 @@ class _EdgeClampingSelectionScopeState extends State<EdgeClampingSelectionScope>
     );
     // SelectionContainer 只负责解绑 _selectionContainerContext，不会 dispose delegate。
     _delegate.dispose();
+    SelectionTextRegistry.clear();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return _ParagraphScope(
-      key: _scopeKey,
-      child: SelectionContainer(delegate: _delegate, child: widget.child),
+    // 监听本子树里的滚动：滚动会改变「哪一行被浮层挡住」，而 Overlay 里的手柄
+    // 收不到这些通知。滚动结束（以及每次更新）后请手柄重查一次。
+    return NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification notification) {
+        if (notification is ScrollEndNotification ||
+            notification is ScrollUpdateNotification) {
+          SelectionCoverageSignal.instance.requestRecheck();
+        }
+        return false;
+      },
+      child: _ParagraphScope(
+        key: _scopeKey,
+        child: SelectionContainer(delegate: _delegate, child: widget.child),
+      ),
     );
   }
 }

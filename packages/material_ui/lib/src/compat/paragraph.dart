@@ -1410,6 +1410,7 @@ class _SelectableFragment
     final int selectionStart = _textSelectionStart!.offset;
     final int selectionEnd = _textSelectionEnd!.offset;
     final bool selectionCollapsed = selectionStart == selectionEnd;
+
     final bool isReversed = selectionStart > selectionEnd;
     // 与 SDK 的差别（见下方 _selectionPointAt）：端点**锚定在选区内部紧邻它的
     // 那个字符上**，而不是「offset 处的 caret」。这样端点的行由「有选中字符的
@@ -1522,8 +1523,8 @@ class _SelectableFragment
     if (lineBoxes.isEmpty) {
       return caret;
     }
-    // 有锚定字符：横坐标取它的「内侧边」（首端取左缘、尾端取右缘），纵坐标取它
-    // 所在行的下沿。两者都来自同一个字符框，端点必然落在有选中内容的那一行。
+    // 有锚定字符时：**行取自锚定字符**（保证落在有选中内容的那一行），
+    // 横坐标仍用端点自己的 caret（保持贴边，且不会被零宽字符带偏）。
     if (anchorCharOffset != null) {
       final List<TextBox> anchorBoxes = paragraph.getBoxesForSelection(
         TextSelection(
@@ -1534,9 +1535,6 @@ class _SelectableFragment
       );
       if (anchorBoxes.isNotEmpty) {
         final TextBox anchor = anchorBoxes.first;
-        // 锚定字符就是端点 offset 处的字符 => 首端（贴左缘）；
-        // 否则是 offset - 1 的字符 => 尾端（贴右缘）。
-        final bool isLeading = anchorCharOffset == position.offset;
         final double mid = (anchor.top + anchor.bottom) / 2;
         // 行框之间可能有半行距的重叠，用字符中线判定它属于哪一行。
         TextBox line = anchor;
@@ -1546,6 +1544,9 @@ class _SelectableFragment
             break;
           }
         }
+        // 横坐标取锚定字符的内侧边（首端左缘、尾端右缘）：行边界处 caret.dx 属于
+        // 相邻那一行，用它会把端点画到隔壁行上去。
+        final bool isLeading = anchorCharOffset == position.offset;
         return Offset(isLeading ? anchor.left : anchor.right, line.bottom);
       }
     }
@@ -1563,15 +1564,35 @@ class _SelectableFragment
   /// [otherOffset] 是选区另一端。首端（`endOffset < otherOffset`）取第一个选中
   /// 字符 = `endOffset`；尾端取最后一个选中字符 = `endOffset - 1`。两端相等或越界
   /// 时返回 null（折叠选区，交回 caret 落点）。
+  ///
+  /// **必须跳过换行符**：三击选整段时选区末尾常常正好带一个 `\n`（段边界），
+  /// 而换行符没有字形、框是零宽的（位于行尾）。用它当锚定字符会让端点行、
+  /// 端点位置一起退化 —— 表现为「三击后手柄消失/位置错乱」，弹窗这类窄容器折行多、
+  /// 更容易触发。这里把锚定字符向内收缩到一个**真正有字形**的字符上。
   int? _innerCharOffset(int endOffset, int otherOffset) {
     if (endOffset == otherOffset) {
       return null;
     }
-    final int anchor = endOffset < otherOffset ? endOffset : endOffset - 1;
+    final String plainText = paragraph.text.toPlainText();
+    final bool isLeading = endOffset < otherOffset;
+    final int anchor = isLeading ? endOffset : endOffset - 1;
     if (anchor < range.start || anchor >= range.end) {
       return null;
     }
-    return anchor;
+    // 只有**尾端**需要避开换行符：三击/选整段时选区末尾常带一个 \n，它的框是
+    // 零宽且贴在行尾，用它当锚定字符会把端点位置带偏。
+    // 首端不能跳过：选区从 \n 开始时，首端本就应该落在「该段所在行」，
+    // 往里跳反而会跨到下一行去。
+    if (isLeading || !_isLineBreakAt(plainText, anchor)) {
+      return anchor;
+    }
+    // 尾端：向内找一个有字形的字符（不跨出本片段）。
+    for (int i = anchor - 1; i >= range.start; i--) {
+      if (!_isLineBreakAt(plainText, i)) {
+        return i;
+      }
+    }
+    return null;
   }
 
   @override
@@ -2004,9 +2025,17 @@ class _SelectableFragment
     // affinity 保持引擎给的值：绘制位置在 _getSelectionGeometry 里按
     // 「视觉首/尾」统一修正，避免改写已存端点影响 _clampTextPosition /
     // 多段选区边界等逻辑。
-    final TextPosition position = _clampTextPosition(
+    TextPosition position = _clampTextPosition(
       paragraph.getPositionForOffset(adjustedOffset),
     );
+    // 拖到「行尾之后」（= 下一行行首）时，若这个 offset 正好是紧随换行符的位置，
+    // 就把端点收回到换行符之前：换行符本身没有可见字形，把它算进选区只会让上一行
+    // 的高亮多出半格、并且让「只管往前选到第二行」看起来像选上了第 1 行。
+    // 只在端点，且**纵向越界**（= 拖出了块外）时收，行内正常拖选不受影响。
+    if (_isVerticallyOutside(localPosition)) {
+      position = _trimTrailingLineBreak(position, isEnd: isEnd);
+    }
+
     _setSelectionPosition(position, isEnd: isEnd);
     if (position.offset == range.end) {
       return SelectionResult.next;
@@ -2045,9 +2074,70 @@ class _SelectableFragment
   ///
   /// 注意这里只改**取字符用的位置**：`_updateSelectionEdge` 的返回值仍基于原始
   /// [localPosition] 计算，纵向越界时继续返回 previous/next，跨段落拖选不受影响。
+  /// [point] 是否纵向拖出了本片段（用于只在越界时做换行修剪）。
+  bool _isVerticallyOutside(Offset point) =>
+      point.dy < _rect.top || point.dy > _rect.bottom;
+
+  /// 若 [position] 恰好落在「换行符之后」（= 下一行行首），把端点收回换行符之前。
+  ///
+  /// 换行符没有可见字形，把它算进选区只会让上一行的高亮多出半格，让「拖到下一行
+  /// 行首」看起来像把上一行整行选上了。仅在纵向拖出块外时调用。
+  ///
+  /// **必须保证修剪后选区里仍有可见字符**：否则会出现「只剩一个 \n」的不可见非空
+  /// 选区（实测把选区收成 [106,107) 这种只有一个换行符的状态），既没意义又会让人
+  /// 以为端点跑到别处去了。
+  TextPosition _trimTrailingLineBreak(
+    TextPosition position, {
+    required bool isEnd,
+  }) {
+    final int offset = position.offset;
+    if (offset <= range.start || offset > range.end) {
+      return position;
+    }
+    final String plainText = paragraph.text.toPlainText();
+    if (offset > plainText.length || !_isLineBreakAt(plainText, offset - 1)) {
+      return position;
+    }
+    final int trimmed = offset - 1;
+    // 另一端（本次更新还没被清掉的那一端）到修剪后位置之间必须还有可见字符。
+    final TextPosition? other = isEnd ? _textSelectionStart : _textSelectionEnd;
+    if (other == null) {
+      return position;
+    }
+    final int from = math.min(trimmed, other.offset);
+    final int to = math.max(trimmed, other.offset);
+    var hasVisibleChar = false;
+    for (int i = from; i < to; i++) {
+      if (!_isLineBreakAt(plainText, i)) {
+        hasVisibleChar = true;
+        break;
+      }
+    }
+    if (!hasVisibleChar) {
+      return position;
+    }
+    return TextPosition(offset: trimmed, affinity: TextAffinity.upstream);
+  }
+
+  /// [index] 处的码位是否是换行符（与 SDK 的 `WordBoundary._isNewline` 一致）。
+  bool _isLineBreakAt(String plainText, int index) {
+    if (index < 0 || index >= plainText.length) {
+      return false;
+    }
+    return switch (plainText.codeUnitAt(index)) {
+      0x000A || // Line Feed
+      0x000B || // Vertical Tab
+      0x000C || // Form Feed
+      0x0085 || // Next Line
+      0x2028 || // Line Separator
+      0x2029 => true, // Paragraph Separator
+      _ => false,
+    };
+  }
+
   Offset _adjustDragOffsetKeepX(Offset localPosition) {
-    final bool verticalOut = localPosition.dy < _rect.top ||
-        localPosition.dy > _rect.bottom;
+    final bool verticalOut =
+        localPosition.dy < _rect.top || localPosition.dy > _rect.bottom;
     if (!verticalOut) {
       return SelectionUtils.adjustDragOffset(
         _rect,
@@ -2057,11 +2147,32 @@ class _SelectableFragment
     }
     // 收到行框内侧：Rect.contains 是左闭右开、上闭下开，直接贴边会被判成越界。
     const double epsilon = 0.01;
-    final double dy = localPosition.dy < _rect.top
-        ? _rect.top + epsilon
-        : _rect.bottom - epsilon;
-    // dx 保持不变（可能在行外），这正是「解析到行尾之后/行首之前」的依据。
-    return Offset(localPosition.dx, dy);
+    final bool aboveTop = localPosition.dy < _rect.top;
+    final double dy = aboveTop ? _rect.top + epsilon : _rect.bottom - epsilon;
+    // dy 夹回第一行/最后一行后，dx 必须**只留出「刚好在行外」**的极小量。
+    //
+    // 早先把 dx 原样留着（可能离行右缘几百像素），结果 `getPositionForOffset`
+    // 对远在行宽之外的 x 不认「这一行」，直接落到下一行行首：实测把
+    // x=976 投到右边缘 142 的段落上，返回的是 "\n" 之后的 offset，于是
+    // 「向上拖出」的尾端跳到了第 1 行开头（甚至变成空选区）。
+    //
+    // 现在按方向收到行内 / 行外一点点：
+    // - x 在行右侧之外 → right + epsilon（该行行尾之后 → 下一行行首）；
+    // - x 在行左侧之外 → left - epsilon（该行行首之前 → 上一行行尾）；
+    // - x 在行内 → 原样保留（按手指 x 定位）。
+    //
+    // 配合 dy 的夹取，正好得到：
+    //   x 右超 + y 上超 → 第 1 行行尾之后 = 第 2 行行首；
+    //   x 左超 + y 下超 → 最后一行行首之前 = 倒数第二行行尾。
+    final double dx;
+    if (localPosition.dx > _rect.right) {
+      dx = _rect.right + epsilon;
+    } else if (localPosition.dx < _rect.left) {
+      dx = _rect.left - epsilon;
+    } else {
+      dx = localPosition.dx;
+    }
+    return Offset(dx, dy);
   }
 
   // This method handles updating the start edge by a text boundary that may
