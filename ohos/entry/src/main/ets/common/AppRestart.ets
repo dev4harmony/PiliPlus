@@ -8,9 +8,6 @@ const TAG = "AppRestart";
 /* 看门狗显存占用阈值 */
 export const WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES: number = 2 * 1024 * 1024 * 1024;
 
-/* 看门狗后台时长阈值：重新进入触发重启。*/
-export const WATCHDOG_BACKGROUND_LIMIT_MS: number = 3 * 60 * 60 * 1000;
-
 /**
  * 看门狗是否在当前设备生效。
  *
@@ -24,9 +21,7 @@ export function isAppRestartSupportedDevice(): boolean {
 /** 重启原因，只用于日志排查，不参与恢复逻辑。 */
 export enum AppRestartReason {
   /** 显存占用超过阈值 */
-  VIDEO_MEMORY = "videoMemory",
-  /** 后台驻留超过阈值 */
-  BACKGROUND_TIMEOUT = "backgroundTimeout"
+  VIDEO_MEMORY = "videoMemory"
 }
 
 /** 重启前暂存播放状态的首选项文件。 */

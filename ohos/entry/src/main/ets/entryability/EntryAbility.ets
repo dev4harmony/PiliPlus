@@ -116,8 +116,7 @@ export default class EntryAbility extends FlutterAbility {
     // 交给 PlaybackStateStore.pending；Dart 首帧后 getPendingContinuation 取走，
     // 按既有接续恢复流程回到原视频页并续播。没有播放内容时不会写盘。
     appRestart.consumePendingPlaybackState(this.context);
-    // 看门狗：仅手机生效。前台轮询显存，进入后台记录时间戳，
-    // 超阈值（显存 1.5GB / 后台时长）时由 AppRestart 走保留窗口重启。
+    // 看门狗：仅手机生效。前台轮询显存，超阈值时由 AppRestart 走保留窗口重启。
     appRestartWatchdog.attach(this.context);
 
     // 快捷方式拉起（冷启动）
@@ -148,7 +147,7 @@ export default class EntryAbility extends FlutterAbility {
 
   onForeground(): void {
     super.onForeground();
-    // 看门狗：后台时长超阈值时在回到前台后补触发重启（restartApp 需获焦）
+    // 看门狗：恢复前台标记，使显存检测只在应用获焦时生效
     appRestartWatchdog.onForeground();
     // 回前台作废尚未触发的 60ms 后台重试，并释放「仅因进入后台」而兜底申请的
     // 长时任务；Dart 下载流程仍在要求时任务保持不动，见 BackgroundTask.releaseOnForeground。
@@ -160,7 +159,7 @@ export default class EntryAbility extends FlutterAbility {
 
   /**
    * 进入后台：
-   * - 记录时刻，供看门狗在回到前台时判定后台时长是否超阈值；
+   * - 标记看门狗进入后台（后台期间不做显存检测）；
    * - 申请 dataTransfer 长时任务：按 BackgroundTask 内的重试次数/间隔
    *   （BACKGROUND_APPLY_ATTEMPTS / BACKGROUND_APPLY_INTERVAL_MS）连续幂等调用；
    *   仅当 progressNotificationIds 有内容（确有下载进度在推进）时生效；任务已在

@@ -5,19 +5,20 @@
 应用在以下任一条件下**不退出到桌面地重启进程**，并在新进程启动后恢复到重启前
 正在播放的视频（没有播放则不恢复）：
 
-- 本应用显存占用超过 1.5GB；
-- 进入后台超过阈值。**测试期临时改为 15 秒**（正式值 3 小时）。
+- 本应用显存占用超过阈值（2GB）。
 
-**仅手机生效**：平板 / 2in1 上不轮询显存、不判定后台时长、不重启（系统侧
-保留窗口的重启接口本身也只在 Phone 上可用）。
+> 后台驻留超时重启已移除：进入后台再回到前台不再重载应用，仅保留显存超限重启。
+
+**仅手机生效**：平板 / 2in1 上不轮询显存、不重启（系统侧保留窗口的重启接口
+本身也只在 Phone 上可用）。
 
 ## 2. 文件与职责
 
 | 文件 | 职责 |
 | --- | --- |
 | [AppRestart.ets](../ohos/entry/src/main/ets/common/AppRestart.ets) | 重启管理器：拉播放快照 → 落盘 → 调系统重启接口；新进程冷启动时把快照写回 `PlaybackStateStore.pending`；设备门槛与阈值常量 |
-| [AppRestartWatchdog.ets](../ohos/entry/src/main/ets/common/AppRestartWatchdog.ets) | 看门狗：轮询显存（`hidebug.getGraphicsMemory`）、记录后台时长、超阈值触发重启 |
-| [EntryAbility.ets](../ohos/entry/src/main/ets/entryability/EntryAbility.ets) | 生命周期接入：`onCreate` 恢复快照 + attach 看门狗；`onForeground` / `onBackground` 驱动后台时长判定；`onDestroy` detach |
+| [AppRestartWatchdog.ets](../ohos/entry/src/main/ets/common/AppRestartWatchdog.ets) | 看门狗：轮询显存（`hidebug.getGraphicsMemory`），超阈值触发重启 |
+| [EntryAbility.ets](../ohos/entry/src/main/ets/entryability/EntryAbility.ets) | 生命周期接入：`onCreate` 恢复快照 + attach 看门狗；`onForeground` / `onBackground` 维护前后台标记；`onDestroy` detach |
 | [PlaybackStateStore.ets](../ohos/entry/src/main/ets/common/PlaybackStateStore.ets) | 播放状态公共存储，见 [harmony-playback-state-store.md](./harmony-playback-state-store.md) |
 | [HarmonyChannel.ets](../ohos/entry/src/main/ets/plugins/HarmonyChannel.ets) | 通道桥接：向 Store 注入拉取能力、`getPendingContinuation` 消费待恢复数据 |
 | [continuation.dart](../lib/harmony_adapt/continuation.dart) | 既有恢复跳转，本次未改 |
@@ -49,7 +50,7 @@
 Preferences（`app_restart_state` / `pending_playback`，同步读、`flush` 后才重启）。
 
 ```text
-appRestartWatchdog（显存超阈值 / 后台时长超阈值）
+appRestartWatchdog（显存超阈值）
   -> appRestart.restart(context, reason)
   -> playbackStateStore.refreshCurrent()        // 通道向 Dart 拉当前播放快照，1500ms 超时
   -> 有快照：putSync + await flush() 落盘
@@ -79,26 +80,21 @@ appRestartWatchdog（显存超阈值 / 后台时长超阈值）
 - 接口：`hidebug.getGraphicsMemory()`（`@kit.PerformanceAnalysisKit`，API 14，
   返回应用 GL + Graph 显存，单位 KB，异步 IPC）；
 - 轮询：前台每 2 秒一次，串行调用；`polling` 防止请求堆积；
-- 判定：`kb * 1024 >= WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES`（1.5GB）时触发
+- 判定：`kb * 1024 >= WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES`（2GB）时触发
   `AppRestartReason.VIDEO_MEMORY`；
 - 读取失败只记日志，不触发重启。
 
-### 5.2 后台时长
+### 5.2 后台（已移除超时重启）
 
-- `EntryAbility.onBackground` → `appRestartWatchdog.onBackground()` 记录时间戳；
-- `EntryAbility.onForeground` → 计算后台时长，`>= WATCHDOG_BACKGROUND_LIMIT_MS`
-  时触发 `AppRestartReason.BACKGROUND_TIMEOUT`；
-- **测试期 `WATCHDOG_BACKGROUND_LIMIT_MS = 15 * 1000`**（15 秒），正式值恢复为
-  `3 * 60 * 60 * 1000`（3 小时）；
-- 为什么回到前台才触发：`restartApp` 要求应用获焦，后台期间调用会返回
-  `16000065`，因此只能在回前台时补做重启。测试步骤：播放视频 → 按 Home 回到
-  桌面停留 15 秒以上 → 回到应用，约 1 秒内应用在窗口内重启并回到该视频续播。
+- `EntryAbility.onBackground` / `onForeground` 仍分别调用
+  `appRestartWatchdog.onBackground()` / `onForeground()`，但只用于维护前后台标记：
+  后台期间不做显存判定；
+- 后台驻留时长不再记录，也不再因「后台太久」触发重启，回到前台不会重载应用。
 
 ## 6. 边界与限制
 
 - 保留窗口的重启**仅手机可用**（API 22+），平板 / 2in1 上本功能整体不生效；
-- 重启接口要求应用处于获焦状态，后台期间不能直接重启，后台时长超阈值只能在
-  回到前台时补做；
+- 重启接口要求应用处于获焦状态，实际触发发生在应用处于前台且显存超阈值时；
 - 重启不触发 onDestroy：后台任务、播放器、网络连接等旧状态由系统随进程清理，
   不在应用层收尾；
 - 落盘只有一份快照，后一次覆盖前一次；消费即删除，恢复只发生一次；

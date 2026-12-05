@@ -4,7 +4,6 @@ import { hidebug } from "@kit.PerformanceAnalysisKit";
 import {
   appRestart,
   AppRestartReason,
-  WATCHDOG_BACKGROUND_LIMIT_MS,
   WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES,
   isAppRestartSupportedDevice
 } from "./AppRestart";
@@ -18,7 +17,7 @@ const MEMORY_POLL_INTERVAL_MS: number = 2000;
 const TRIGGER_DELAY_MS: number = 800;
 
 /**
- * 应用看门狗：显存超过 1.5GB 或进入后台超过阈值时，走 [appRestart] 重启。
+ * 应用看门狗：显存超过阈值时，走 [appRestart] 重启。
  *
  * 仅手机生效（[isAppRestartSupportedDevice]）：平板 / 2in1 上不轮询、不检测、
  * 不重启。
@@ -26,15 +25,12 @@ const TRIGGER_DELAY_MS: number = 800;
  * 时序说明：
  * - 显存：前台每 2 秒异步查一次 hidebug.getGraphicsMemory（应用 GL + Graph 显存，
  *   单位 KB），超阈值直接触发重启；
- * - 后台时长：onBackground 记录时间戳，回到前台时若已超阈值则触发重启。
- *   restartApp 要求应用获焦，后台期间无法直接重启，所以只能回到前台补做；
  * - 触发后未成功前不再重复触发（[triggering]），避免 3 秒频控与重复快照。
  */
 export class AppRestartWatchdog {
   private context: common.UIAbilityContext | null = null;
   private started: boolean = false;
   private foreground: boolean = true;
-  private backgroundAt: number = 0;
   private memoryTimer: number = -1;
   private polling: boolean = false;
   private triggering: boolean = false;
@@ -65,34 +61,23 @@ export class AppRestartWatchdog {
     this.polling = false;
     this.triggering = false;
     this.foreground = false;
-    this.backgroundAt = 0;
     this.context = null;
   }
 
-  onBackground(): void {
-    if (!this.started) {
-      return;
-    }
-    this.foreground = false;
-    this.backgroundAt = Date.now();
-    console.info(TAG, "app enter background, watchdog timer started");
-  }
-
+  /** EntryAbility.onForeground 调用：回到前台后才允许按显存触发重启。 */
   onForeground(): void {
     if (!this.started) {
       return;
     }
     this.foreground = true;
-    const backgroundAt: number = this.backgroundAt;
-    this.backgroundAt = 0;
-    if (backgroundAt === 0) {
+  }
+
+  /** EntryAbility.onBackground 调用：后台期间不按显存触发重启。 */
+  onBackground(): void {
+    if (!this.started) {
       return;
     }
-    const elapsed: number = Date.now() - backgroundAt;
-    console.info(TAG, `app return foreground, background elapsed=${elapsed}ms, limit=${WATCHDOG_BACKGROUND_LIMIT_MS}ms`);
-    if (elapsed >= WATCHDOG_BACKGROUND_LIMIT_MS) {
-      this.triggerRestart(AppRestartReason.BACKGROUND_TIMEOUT);
-    }
+    this.foreground = false;
   }
 
   private startMemoryPolling(): void {
