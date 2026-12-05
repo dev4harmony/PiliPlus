@@ -149,9 +149,6 @@ export default class EntryAbility extends FlutterAbility {
     super.onForeground();
     // 看门狗：恢复前台标记，使显存检测只在应用获焦时生效
     appRestartWatchdog.onForeground();
-    // 回前台作废尚未触发的 60ms 后台重试，并释放「仅因进入后台」而兜底申请的
-    // 长时任务；Dart 下载流程仍在要求时任务保持不动，见 BackgroundTask.releaseOnForeground。
-    BackgroundTask.getInstance().releaseOnForeground();
     // 应用在后台折叠/展开时可能收不到 foldStatusChange：回前台补判一次设备
     // 形态，避免继续沿用旧的「竖屏形态 / 跟随系统」方向策略。
     deviceFormState.refreshNow();
@@ -160,16 +157,13 @@ export default class EntryAbility extends FlutterAbility {
   /**
    * 进入后台：
    * - 标记看门狗进入后台（后台期间不做显存检测）；
-   * - 申请 dataTransfer 长时任务：按 BackgroundTask 内的重试次数/间隔
-   *   （BACKGROUND_APPLY_ATTEMPTS / BACKGROUND_APPLY_INTERVAL_MS）连续幂等调用；
-   *   仅当 progressNotificationIds 有内容（确有下载进度在推进）时生效；任务已在
-   *   运行/上一次申请在途时幂等跳过；下载进度更新时也会幂等重新申请一次；
-   *   申请失败不阻断生命周期回调，回到前台由 releaseOnForeground 收尾。
+   * - 与系统对账一次 dataTransfer 长时任务状态。这里不再连续幂等申请任务，
+   *   任务由 Dart 侧 setRunning 与下载进度更新驱动的幂等重申请负责。
    */
   onBackground(): void {
     super.onBackground();
     appRestartWatchdog.onBackground();
-    BackgroundTask.getInstance().requestOnBackground();
+    BackgroundTask.getInstance().onBackground();
   }
 
   /**

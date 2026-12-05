@@ -4,10 +4,6 @@ import { BusinessError } from "@kit.BasicServicesKit";
 import notificationManager from "@ohos.notificationManager";
 import Want from "@ohos.app.ability.Want";
 
-/// 进后台后的申请重试：首次立即发起，之后按 INTERVAL 间隔重试，共 ATTEMPTS 次
-const BACKGROUND_APPLY_ATTEMPTS = 10;
-const BACKGROUND_APPLY_INTERVAL_MS = 60;
-
 /// 进度更新驱动申请的最小重试间隔：申请失败时避免每个进度回调都重试
 const PROGRESS_APPLY_MIN_INTERVAL_MS = 1000;
 
@@ -52,15 +48,9 @@ export class BackgroundTask {
   /// Stage 模型下长时任务只能由 UIAbility 申请；getContext(this) 仅在
   /// ArkUI 组件内有效，纯 TS 类里返回 undefined，必须由插件注入 context
   private uiContext: common.UIAbilityContext | null = null;
-  /// 当前是否处于后台：进入后台的多次重试只在后台期间有效，回前台立即作废。
-  private inBackground: boolean = false;
-  /// 「申请在途」单飞标志：重试中的前一次尚未落地时不重复发起，
-  /// 保证重试是幂等的（最多只会成功申请一次）。
+  /// 「申请在途」单飞标志：进度更新驱动的重申请在前一次尚未落地时不重复发起，
+  /// 保证重申请是幂等的（最多只会成功申请一次）。
   private backgroundApplying: boolean = false;
-  /// 当前长时任务是否仅因「进入后台」兜底申请（Dart 下载流程并未要求）。
-  /// 回到前台且无人需要时按 [releaseOnForeground] 释放，
-  /// 避免任务通知在应用前台常驻、白白占用长时任务名额。
-  private backgroundHold: boolean = false;
   /// 上一次由下载进度更新驱动的申请时间（1s 节流，防止失败重试风暴）
   private lastProgressApplyAt: number = 0;
   /// 上一次与系统对账的时间（最小间隔见 TASK_STATE_CHECK_INTERVAL_MS）
@@ -104,51 +94,15 @@ export class BackgroundTask {
   }
 
   /**
-   * 应用进入后台时申请 dataTransfer 长时任务（由 EntryAbility.onBackground 调用）：
-   * 进入后台后立即发起，并按 BACKGROUND_APPLY_INTERVAL_MS 间隔重试，
-   * 共 BACKGROUND_APPLY_ATTEMPTS 次，每次调用都是幂等的。
+   * 应用进入后台时（EntryAbility.onBackground 调用）与系统对账一次长时任务状态。
    *
-   * 生效条件（见 requestOnceOnBackground）：
-   * - 只有 progressNotificationIds 非空（本进程已成功上报过下载进度）时才真正
-   *   发起申请，空闲进后台不会挂出多余的长时任务与通知；
-   * - 任务已在运行、或上一次申请还没落地时直接返回，多次调用不会重复申请。
-   *
-   * 申请本身是异步的，失败只在 start() 里记日志，不影响应用生命周期回调。
+   * 这里不再申请长时任务：任务只由 Dart 侧的 setRunning（开始下载）与下载进度
+   * 更新驱动的幂等重申请（见 [requestOnProgress]）负责，进后台不再多次幂等申请。
+   * 保留对账是因为系统取消长时任务时不一定会回调 HAP，若不主动确认，本地
+   * running 会长期停留在 true，挡住后续进度更新驱动的重申请。
    */
-  requestOnBackground(): void {
-    this.inBackground = true;
-    // 进后台先强制与系统对账一次：任务可能已被系统静默取消（不回调 HAP），
-    // 本地 running 仍是 true 时所有重试都会被幂等门挡住。
+  onBackground(): void {
     this.reconcileTaskState(true);
-    this.requestOnceOnBackground();
-    // 后续间隔重试：覆盖刚进后台时进度通知/系统状态尚未就绪的情况
-    for (let i: number = 1; i < BACKGROUND_APPLY_ATTEMPTS; i++) {
-      setTimeout((): void => {
-        this.requestOnceOnBackground();
-      }, i * BACKGROUND_APPLY_INTERVAL_MS);
-    }
-  }
-
-  /// 单次幂等申请。回前台后残留的定时重试直接作废。
-  private requestOnceOnBackground(): void {
-    if (!this.inBackground) {
-      return;
-    }
-    // 只在有进度通知（确实有下载在推进）时生效
-    if (this.progressNotificationIds.length === 0) {
-      console.info("BackgroundTask", "requestOnBackground: no progress notification, skip");
-      return;
-    }
-    // 幂等门：已运行 / 上一次申请在途时不再重复申请
-    if (this.running || this.backgroundApplying) {
-      console.info("BackgroundTask", "requestOnBackground: running or applying, skip");
-      return;
-    }
-    if (this.uiContext === null) {
-      console.warn("BackgroundTask", "requestOnBackground: context not initialized, skip");
-      return;
-    }
-    this.enqueueApply(true);
   }
 
   /**
@@ -170,65 +124,27 @@ export class BackgroundTask {
       return;
     }
     this.lastProgressApplyAt = now;
-    this.enqueueApply(false);
+    this.enqueueApply();
   }
 
   /// 串行入队一次申请（幂等由调用方在入队前判定）。
-  /// fromBackground：进后台兜底申请，排队期间要再确认仍在后台且仍有进度通知。
-  private enqueueApply(fromBackground: boolean): void {
+  private enqueueApply(): void {
     this.backgroundApplying = true;
-    if (fromBackground) {
-      this.backgroundHold = true;
-    }
     this.queue = this.queue.then(async (): Promise<void> => {
       try {
-        // 排队期间状态可能已变化：回前台、进度通知被清理、Dart 已自行申请等，
+        // 排队期间状态可能已变化（任务已重新运行、Dart 已自行申请等），
         // 这里补一次判定，保证只在该生效的时候申请。
-        const invalid: boolean = this.running ||
-          (fromBackground && (!this.inBackground || this.progressNotificationIds.length === 0));
-        if (invalid) {
+        if (this.running) {
           return;
         }
         await this.start();
       } finally {
         this.backgroundApplying = false;
-        if (!this.running) {
-          this.backgroundHold = false;
-        }
       }
     }).catch((error: BusinessError): void => {
       this.backgroundApplying = false;
-      this.backgroundHold = false;
       console.error("BackgroundTask",
         `apply failed, code: ${error.code}, msg: ${error.message}`);
-    });
-  }
-
-  /**
-   * 回到前台时（EntryAbility.onForeground）作废未触发的后台重试，并释放
-   * 仅因「进入后台」而兜底申请的任务：
-   * - Dart 下载流程仍在要求（wanted）时不释放，任务保持运行；
-   * - 否则立即停止，避免应用已回前台还挂着后台任务通知。
-   */
-  releaseOnForeground(): void {
-    // 回前台后，尚未触发的后台重试直接作废，避免前台偷偷申请任务
-    this.inBackground = false;
-    if (!this.backgroundHold) {
-      return;
-    }
-    this.backgroundHold = false;
-    if (this.wanted) {
-      return;
-    }
-    this.queue = this.queue.then(async (): Promise<void> => {
-      if (!this.running || this.wanted || this.backgroundHold) {
-        return;
-      }
-      await this.stop();
-      console.info("BackgroundTask", "background-only task released on foreground");
-    }).catch((error: BusinessError): void => {
-      console.error("BackgroundTask",
-        `releaseOnForeground failed, code: ${error.code}, msg: ${error.message}`);
     });
   }
 
@@ -406,7 +322,6 @@ export class BackgroundTask {
     this.continuousTaskId = -1;
     this.lastProgress = -1;
     this.lastPublish = 0;
-    this.backgroundHold = false;
     this.cancelProgressNotifications();
   }
 
@@ -465,7 +380,6 @@ export class BackgroundTask {
     this.running = false;
     this.notificationId = -1;
     this.continuousTaskId = -1;
-    this.backgroundHold = false;
     if (this.keepAliveTimer !== -1) {
       clearInterval(this.keepAliveTimer);
       this.keepAliveTimer = -1;
