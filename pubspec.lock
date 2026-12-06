@@ -1195,7 +1195,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: aefd69c84c351d60c42b2a7b932c05edcb7fa2a1
+      resolved-ref: "408812044f8974a75c2dd494d19e6302dff72b89"
       url: "https://github.com/HelloZeroNick/material_ui.git"
     source: git
     version: "1.9.0"
@@ -1285,7 +1285,7 @@ packages:
     description:
       path: media_kit_video
       ref: feat-simple-video
-      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
+      resolved-ref: "890673b50c6c87edf8e445bb1a213f5071b2eb09"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "2.0.1"
