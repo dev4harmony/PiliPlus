@@ -1204,7 +1204,7 @@ packages:
     description:
       path: media_kit
       ref: feat-simple-video
-      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
+      resolved-ref: "890673b50c6c87edf8e445bb1a213f5071b2eb09"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.2.3"
@@ -1249,7 +1249,7 @@ packages:
     description:
       path: "libs/ohos/media_kit_libs_ohos"
       ref: feat-simple-video
-      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
+      resolved-ref: "890673b50c6c87edf8e445bb1a213f5071b2eb09"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.0.0"
@@ -1258,7 +1258,7 @@ packages:
     description:
       path: "libs/universal/media_kit_libs_video"
       ref: feat-simple-video
-      resolved-ref: "44f1f2347904d3f63306f2c009dc53f355bda264"
+      resolved-ref: "890673b50c6c87edf8e445bb1a213f5071b2eb09"
       url: "https://github.com/HelloZeroNick/media-kit.git"
     source: git
     version: "1.0.7"
