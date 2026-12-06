@@ -273,27 +273,10 @@ abstract class HarmonyChannel {
     required int mode,
   }) => _invoke('setDynamicBadge', {'count': count, 'mode': mode});
 
-  /// 控制原生 HDS 底栏/顶栏的显隐（弹窗、全屏页等场景）
-  static Future<void> setShellBarsHidden(
-    bool hidden, {
-    bool retry = false,
-    bool force = false,
-  }) async {
-    if (!OS.isHarmony) return;
-    final int total = retry ? 8 : 1;
-    for (int i = 0; i < total; i++) {
-      try {
-        _channel.invokeMethod('setShellBarsHidden', {
-          'hidden': hidden,
-          'force': force,
-        });
-        return;
-      } catch (_) {
-        if (i == total - 1) return;
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-      }
-    }
-  }
+  /// 原生栏遇到弹层/弹窗/弹出菜单：顶栏降为 5% 不透明度并穿透触控，
+  /// 底栏直接隐藏。两者都不参与路由显隐（见下面两条路由通道）。
+  static Future<void> setShellBarsOverlay(bool active) =>
+      _invoke('setShellBarsOverlay', {'active': active});
 
   /// 同步沉浸光感底栏材质等级到 ArkTS HdsTabs（hdsMaterial.MaterialLevel）
   static Future<void> setTabMaterialLevel(HdsMaterialLevel level) =>
@@ -343,39 +326,34 @@ abstract class HarmonyChannel {
   static Future<void> setTopBarCollapsed(bool collapsed) =>
       _invoke('setTopBarCollapsed', {'collapsed': collapsed});
 
-  /// 同步当前底部页签是否为首页到 ArkTS（顶栏 dialog 分流判断用）
-  static Future<void> setTopBarIsHome(bool isHome) =>
-      _invoke('setTopBarIsHome', {'isHome': isHome});
-
-  /// 顶栏隐藏状态合并：路由/横屏 or 非首页页签
+  /// 顶栏路由显隐的两个来源：路由/横屏覆盖 + 非首页页签
   static bool _topBarHiddenByRoute = false;
   static bool _topBarHiddenByTab = false;
 
-  /// 路由/横屏切换时整体隐藏顶栏（与底栏联动）
-  static Future<void> setTopBarHidden(bool hidden) async {
-    if (!OS.isHarmony) return;
+  /// 顶栏路由通道：路由/横屏覆盖时隐藏顶栏
+  static Future<void> setTopBarRouteHidden(bool hidden) {
     _topBarHiddenByRoute = hidden;
-    try {
-      _channel.invokeMethod('setTopBarHidden', {
-        'hidden': _topBarHiddenByRoute || _topBarHiddenByTab,
-      });
-    } on PlatformException catch (_) {}
+    return _applyTopBarRouteHidden();
   }
 
-  /// 非首页页签（动态/我的）时隐藏顶栏（仅首页显示）
-  static Future<void> setTopBarTabHidden(bool hidden) async {
-    if (!OS.isHarmony) return;
+  /// 顶栏路由通道：非首页页签（动态/我的）时隐藏顶栏（仅首页显示）
+  static Future<void> setTopBarTabHidden(bool hidden) {
     _topBarHiddenByTab = hidden;
-    try {
-      _channel.invokeMethod('setTopBarHidden', {
+    return _applyTopBarRouteHidden();
+  }
+
+  static Future<void> _applyTopBarRouteHidden() =>
+      _invoke('setTopBarRouteHidden', {
         'hidden': _topBarHiddenByRoute || _topBarHiddenByTab,
       });
-    } on PlatformException catch (_) {}
-  }
 
   /// 同步 Flutter 页签切换到 ArkTS HdsTabs
   static Future<void> changeTabIndex(int index) =>
       _invoke('changeTabIndex', {'index': index});
+
+  /// 底栏路由通道：整页覆盖或横屏（侧栏布局）时隐藏原生底栏
+  static Future<void> setTabBarRouteHidden(bool hidden) =>
+      _invoke('setTabBarRouteHidden', {'hidden': hidden});
 
   /// 控制原生 HDS 底栏的滚动显隐（带动画）
   static Future<void> setShellBarsScrollHidden(bool hidden) =>

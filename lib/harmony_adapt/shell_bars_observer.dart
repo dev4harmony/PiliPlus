@@ -58,19 +58,17 @@ class ShellBarsObserver extends NavigatorObserver {
   }
 
   void _sync() {
-    // 底栏隐藏条件：页面覆盖、路由/非路由弹层覆盖或横屏。
-    // 底栏 + 顶栏宽高比分流共用此信号：dialog/bottomSheet/popupmenu 弹出时
-    // 也触发，顶栏按「首页 + 宽高比」由 ArkTS syncTopBarVisibility 收起/隐藏。
-    final hasOverlay =
-        _activeRoutes.length > 1 ||
-        _activeOverlays.isNotEmpty ||
-        _orientationHidden;
-    HarmonyChannel.setShellBarsHidden(hasOverlay, force: true);
-    // 顶栏「强制隐藏」仅针对页面覆盖（PageRoute：如视频页/设置页）与横屏；
-    // 弹层（PopupRoute：dialog/bottomSheet/popupmenu）不计入，避免顶栏被
-    // 直接隐藏而绕过宽高比分流。
+    // 原生栏显隐只跟整页覆盖（视频页/设置页等 PageRoute）与横屏走，
+    // 弹层/弹窗/菜单一律不参与——与路由显隐完全解耦。
     final hasPageOverlay = _activeRoutes.whereType<PageRoute>().length > 1;
-    HarmonyChannel.setTopBarHidden(hasPageOverlay || _orientationHidden);
+    final hidden = hasPageOverlay || _orientationHidden;
+    // 底栏路由通道 / 顶栏路由通道
+    HarmonyChannel.setTabBarRouteHidden(hidden);
+    HarmonyChannel.setTopBarRouteHidden(hidden);
+    // 弹层/弹窗/菜单通道：顶栏变淡穿透，底栏直接隐藏
+    HarmonyChannel.setShellBarsOverlay(
+      _activeRoutes.length > 1 || _activeOverlays.isNotEmpty,
+    );
     // 系统状态栏跟随「最上层页面是否仍是沉浸播放页」，与原生顶栏同频：
     // - 最上层是视频/直播播放页（/videoV、/liveRoom）：保持沉浸，不干预
     // - 最上层是普通整页（含播放页 → UP 主主页 → 再进播放页 → 返回等嵌套

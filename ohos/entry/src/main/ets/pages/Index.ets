@@ -24,6 +24,8 @@ const BOTTOM_NORMAL_AVOID_AREA_VALUE = 1;
 const BOTTOM_SPECIAL_AVOID_AREA_VALUE = 12;
 const TOP_BAR_BLUR_RADIUS = 25;
 const TOP_BAR_FRACTION_STOPS: [number, number][] = [[0, 0], [0.92, 0.1], [1, 1]];
+/// 弹层/弹窗/弹出菜单出现时，原生顶栏的不透明度（几乎不可见但保留存在感）
+const TOP_BAR_DIMMED_OPACITY = 0.20;
 const TOP_BAR_COLLAPSED_HEIGHT = 80;
 const TOP_BAR_EXPANDED_HEIGHT = 144;
 /// 顶栏收缩曲线：重减速的三次贝塞尔，起步轻、尾段长距离滑停，
@@ -88,6 +90,8 @@ struct Index {
   @LocalStorageLink('viewId') viewId: string = "";
   @StorageLink('useNativeTabs') useNativeTabs: boolean = false;
   @StorageLink('shellBarsHidden') shellBarsHidden: boolean = false;
+  /// 弹层/弹窗/弹出菜单出现：底栏直接隐藏（与 shellBarsHidden 并列，互不干扰）
+  @StorageLink('tabBarOverlayHidden') tabBarOverlayHidden: boolean = false;
   @StorageLink('__scrollHidden') @Watch('onScrollHiddenChanged') shellBarsScrollHidden: boolean = false;
   /// 前景色与背景色均由 Dart 侧 AppearanceSync 统一下发，见 appearance/AppAppearance.ets。
   @StorageLink('tabSelectedColor') navSelected: string = '#3367D6';
@@ -95,6 +99,8 @@ struct Index {
   @StorageLink('appBackgroundColor') appBackgroundColor: string = '';
   @StorageLink('useNativeTopBar') useNativeTopBar: boolean = false;
   @StorageLink('topBarHidden') topBarHidden: boolean = false;
+  /// 弹层/弹窗/菜单出现：顶栏降到 5% 不透明度并穿透触控（显隐仍由 topBarHidden 决定）
+  @StorageLink('topBarDimmed') topBarDimmed: boolean = false;
   @StorageLink('topBarCollapsed') topBarCollapsed: boolean = false;
   @StorageLink('homeHideTopBar') homeHideTopBar: boolean = false;
   @StorageLink('homeSearchText') homeSearchText: string = '';
@@ -440,6 +446,7 @@ struct Index {
         right: index === this.homeTabs.length - 1 ? 8 : 3
       })
       .padding({ left: 15, right: 15 })
+      .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
   }
 
   @Builder
@@ -517,6 +524,7 @@ struct Index {
     .height(size)
     .borderRadius(size / 2)
     .systemMaterial(topBarMaterial(true))
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
     .onClick(onClick)
   }
 
@@ -543,6 +551,7 @@ struct Index {
     }
     .width(44)
     .height(44)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
   }
 
   @Builder
@@ -552,6 +561,7 @@ struct Index {
         .width(41)
         .height(41)
         .borderRadius(20.5)
+        .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
         .onClick(() => {
           this.context.eventHub.emit(EVENT_TOP_MINE);
         })
@@ -566,22 +576,35 @@ struct Index {
   /// 首页分类栏（直播/推荐/热门/分区…），API 26+ 与 API 23~25 两条顶栏路径共用
   @Builder
   categoryTabs() {
-    Tabs({ barPosition: BarPosition.Start, controller: this.categoryController }) {
-      ForEach(this.homeTabs, (tab: string, index: number) => {
-        TabContent() { // empty
-        }
-        .tabBar(this.categoryTabBuilder(index, tab))
-      }, (tab: string, index: number) => index + '_' + tab)
+    // 变淡时改用纯展示节点：Tabs 的内部页签节点无法从外部改 hitTestBehavior
+    if (this.topBarDimmed) {
+      Row() {
+        ForEach(this.homeTabs, (tab: string, index: number) => {
+          this.categoryTabBuilder(index, tab)
+        }, (tab: string, index: number) => index + '_' + tab)
+      }
+      .width('100%')
+      .height(CATEGORY_TABS_HEIGHT)
+      .padding({ left: 8, right: 8 })
+      .hitTestBehavior(HitTestMode.None)
+    } else {
+      Tabs({ barPosition: BarPosition.Start, controller: this.categoryController }) {
+        ForEach(this.homeTabs, (tab: string, index: number) => {
+          TabContent() { // empty
+          }
+          .tabBar(this.categoryTabBuilder(index, tab))
+        }, (tab: string, index: number) => index + '_' + tab)
+      }
+      .barMode(BarMode.Scrollable)
+      .fadingEdge(false)
+      .scrollable(false)
+      .width('100%')
+      .height(CATEGORY_TABS_HEIGHT)
+      .onTabBarClick((index: number) => {
+        this.context.eventHub.emit(EVENT_HOME_TAB_CHANGE, index);
+        this.categoryCurrentIndex = index;
+      })
     }
-    .barMode(BarMode.Scrollable)
-    .fadingEdge(false)
-    .scrollable(false)
-    .width('100%')
-    .height(CATEGORY_TABS_HEIGHT)
-    .onTabBarClick((index: number) => {
-      this.context.eventHub.emit(EVENT_HOME_TAB_CHANGE, index);
-      this.categoryCurrentIndex = index;
-    })
   }
 
   @Builder
@@ -603,6 +626,7 @@ struct Index {
           .layoutWeight(1)
           .height(44)
           .systemMaterial(topBarMaterial(true))
+          .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
           .onClick(() => {
             this.context.eventHub.emit(EVENT_TOP_SEARCH);
           })
@@ -628,6 +652,7 @@ struct Index {
       })
       .height(44)
       .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
+      .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
 
       if (this.homeTabs.length > 1) {
         this.categoryTabs()
@@ -639,7 +664,7 @@ struct Index {
     .margin({ top: this.topBarCollapsed? this.titleBarHeight-14 : this.titleBarHeight })
     .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
     .id('topBarContent')
-    .hitTestBehavior(HitTestMode.Default)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
     .align(Alignment.Top)
   }
 
@@ -697,6 +722,8 @@ struct Index {
     .width('100%')
     .height(TOP_BAR_EXPANDED_HEIGHT)
     .visibility(this.topBarHidden ? Visibility.None : Visibility.Visible)
+    .opacity(this.topBarDimmed ? TOP_BAR_DIMMED_OPACITY : 1)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
     .align(Alignment.Top)
     .clip(true)
   }
@@ -707,6 +734,11 @@ struct Index {
       return this.appBackgroundColor;
     }
     return $r('app.color.start_window_background');
+  }
+
+  /// 顶栏变淡时子组件也要一起穿透（HitTestMode.None 只作用于自身，不阻断子节点）
+  private topBarHitMode(def: HitTestMode): HitTestMode {
+    return this.topBarDimmed ? HitTestMode.None : def;
   }
 
   private topBarHeight(): number {
@@ -733,43 +765,55 @@ struct Index {
   @Builder
   hdsMsgButton() {
     Stack() {
-      HdsTabs() {
-        TabContent() { // empty
+      // 变淡时用纯展示节点：HdsTabs 的内部页签节点无法从外部改 hitTestBehavior
+      if (this.topBarDimmed) {
+        Stack() {
+          this.hdsMsgTabBuilder()
         }
-        .tabBar(this.hdsMsgTabBuilder())
+        .width(HDS_MSG_BUTTON_SIZE)
+        .height(HDS_MSG_BUTTON_SIZE)
+        .borderRadius(HDS_MSG_BUTTON_SIZE / 2)
+        .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR)
+        .hitTestBehavior(HitTestMode.None)
+      } else {
+        HdsTabs() {
+          TabContent() { // empty
+          }
+          .tabBar(this.hdsMsgTabBuilder())
+        }
+        .scrollable(false)
+        .barOverlap(true)
+        .barPosition(BarPosition.End)
+        .vertical(false)
+        .barMode(BarMode.Fixed)
+        .barHeight(HDS_MSG_BUTTON_SIZE)
+        .barFloatingStyle({
+          barWidth: {
+            smallWidth: HDS_MSG_BUTTON_SIZE,
+            mediumWidth: HDS_MSG_BUTTON_SIZE,
+            largeWidth: HDS_MSG_BUTTON_SIZE
+          },
+          barSideMargin: 0,
+          barBottomMargin: 0,
+          // 不要悬浮栏底部默认的渐变遮罩（默认高度为组件高 + 32vp，会露出直角块）。
+          // 注意不能写 Color.Transparent / 0：二者都是 falsy，HDS 会当作未设置而回退默认，
+          // 主题切换后默认遮罩色未刷新就成了按钮旁的灰色方块
+          gradientMask: { maskColor: '#00000000', maskHeight: 1 },
+          systemMaterialEffect: {
+            materialType: hdsMaterial.MaterialType.IMMERSIVE,
+            // 浅色模式下 ADAPTIVE 几乎看不出材质，按钮很小，直接用最高等级
+            materialLevel: hdsMaterial.MaterialLevel.EXQUISITE
+          }
+        })
+        .barBackgroundColor('#00000000')
+        .onTabBarClick(() => {
+          this.context.eventHub.emit(EVENT_TOP_MSG);
+        })
+        .width(HDS_MSG_BUTTON_SIZE)
+        .height(HDS_MSG_BUTTON_SIZE)
+        // 兜底：无论 HDS 在组件范围内画了什么底/遮罩，都裁成与悬浮栏同样的正圆
+        .clipShape(new Circle({ width: HDS_MSG_BUTTON_SIZE, height: HDS_MSG_BUTTON_SIZE }))
       }
-      .scrollable(false)
-      .barOverlap(true)
-      .barPosition(BarPosition.End)
-      .vertical(false)
-      .barMode(BarMode.Fixed)
-      .barHeight(HDS_MSG_BUTTON_SIZE)
-      .barFloatingStyle({
-        barWidth: {
-          smallWidth: HDS_MSG_BUTTON_SIZE,
-          mediumWidth: HDS_MSG_BUTTON_SIZE,
-          largeWidth: HDS_MSG_BUTTON_SIZE
-        },
-        barSideMargin: 0,
-        barBottomMargin: 0,
-        // 不要悬浮栏底部默认的渐变遮罩（默认高度为组件高 + 32vp，会露出直角块）。
-        // 注意不能写 Color.Transparent / 0：二者都是 falsy，HDS 会当作未设置而回退默认，
-        // 主题切换后默认遮罩色未刷新就成了按钮旁的灰色方块
-        gradientMask: { maskColor: '#00000000', maskHeight: 1 },
-        systemMaterialEffect: {
-          materialType: hdsMaterial.MaterialType.IMMERSIVE,
-          // 浅色模式下 ADAPTIVE 几乎看不出材质，按钮很小，直接用最高等级
-          materialLevel: hdsMaterial.MaterialLevel.EXQUISITE
-        }
-      })
-      .barBackgroundColor('#00000000')
-      .onTabBarClick(() => {
-        this.context.eventHub.emit(EVENT_TOP_MSG);
-      })
-      .width(HDS_MSG_BUTTON_SIZE)
-      .height(HDS_MSG_BUTTON_SIZE)
-      // 兜底：无论 HDS 在组件范围内画了什么底/遮罩，都裁成与悬浮栏同样的正圆
-      .clipShape(new Circle({ width: HDS_MSG_BUTTON_SIZE, height: HDS_MSG_BUTTON_SIZE }))
       if (this.homeUnreadCount !== '') {
         Text(this.homeUnreadCount)
           .fontSize(9)
@@ -789,6 +833,7 @@ struct Index {
     .height(HDS_MSG_BUTTON_SIZE)
     // 角标可能探出按钮右缘，压在后绘制的头像之上
     .zIndex(1)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
   }
 
   /// API 23~25（鸿蒙 6.1）顶栏。ArkUI 通用组件的 systemMaterial / uiMaterial
@@ -822,7 +867,7 @@ struct Index {
         right: { anchor: 'topBarContent', align: HorizontalAlign.End }
       })
       .id('topBarBg')
-      .hitTestBehavior(HitTestMode.Transparent)
+      .hitTestBehavior(this.topBarHitMode(HitTestMode.Transparent))
       .align(Alignment.Top)
 
       Column() {
@@ -842,6 +887,7 @@ struct Index {
             .borderRadius(22)
             .layoutWeight(1)
             .height(44)
+            .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
             .onClick(() => {
               this.context.eventHub.emit(EVENT_TOP_SEARCH);
             })
@@ -851,6 +897,7 @@ struct Index {
               .width(41)
               .height(41)
               .borderRadius(20.5)
+              .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
               .onClick(() => {
                 this.context.eventHub.emit(EVENT_TOP_MINE);
               })
@@ -867,6 +914,7 @@ struct Index {
             .height(44)
             .borderRadius(22)
             .backgroundBlurStyle(BlurStyle.COMPONENT_REGULAR)
+            .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
             .onClick(() => {
               this.context.eventHub.emit(EVENT_TOP_MINE);
             })
@@ -889,6 +937,7 @@ struct Index {
         })
         .height(this.homeHideTopBar && this.topBarCollapsed ? 0 : 44)
         .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
+        .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
 
         if (this.homeTabs.length > 1) {
           this.categoryTabs()
@@ -899,13 +948,13 @@ struct Index {
       // 自绘标题带压在窗口最顶部（不吃布局），顶栏内容需整体下移一个标题带高度
       .margin({ top: this.titleBarHeight })
       .id('topBarContent')
-      .hitTestBehavior(HitTestMode.Default)
+      .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
       .align(Alignment.Top)
     }
     .height(this.topBarHeight())
     .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
     .width('100%')
-    .hitTestBehavior(HitTestMode.Default)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
     .align(Alignment.Top)
   }
 
@@ -920,6 +969,8 @@ struct Index {
     .clip(true)
     .animation({ duration: TOP_BAR_MOTION_DURATION, curve: TOP_BAR_MOTION_CURVE })
     .visibility(this.topBarHidden ? Visibility.None : Visibility.Visible)
+    .opacity(this.topBarDimmed ? TOP_BAR_DIMMED_OPACITY : 1)
+    .hitTestBehavior(this.topBarHitMode(HitTestMode.Default))
     .align(Alignment.Top)
   }
 
@@ -964,7 +1015,7 @@ struct Index {
         materialLevel: this.resolveMaterialLevel()
       }
     })
-    .visibility(this.navTabs.length <= 1 || this.shellBarsHidden
+    .visibility(this.navTabs.length <= 1 || this.shellBarsHidden || this.tabBarOverlayHidden
       ? Visibility.None
       : Visibility.Visible)
     .align(Alignment.Bottom)

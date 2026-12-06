@@ -171,12 +171,11 @@ class MainController extends GetxController
       // 状态栏安全区由窗口沉浸全局处理（EntryAbility setWindowLayoutFullScreen
       // + 状态栏透明，保留状态栏图标），不在此操作系统状态栏，
       // 避免与播放页/直播页的 SystemChrome 显隐状态互相污染。
-      // 同时同步「当前是否为首页」到 ArkTS，供 dialog 显隐时的多级分流。
       ever(selectedIndex, (index) {
         if (useNativeTopBar.value) {
-          final isHome = navigationBars[index] == NavigationBarType.home;
-          HarmonyChannel.setTopBarTabHidden(!isHome);
-          HarmonyChannel.setTopBarIsHome(isHome);
+          HarmonyChannel.setTopBarTabHidden(
+            navigationBars[index] != NavigationBarType.home,
+          );
         }
       });
       _initHdsBar();
@@ -219,12 +218,6 @@ class MainController extends GetxController
     }
     // 顶栏内容依赖首页控制器，放在能力裁决之后
     if (useNativeTopBar.value && hasHome) {
-      // 补发初始「当前是否为首页」：ever(selectedIndex) 只在切换时触发，
-      // 冷启动不切页签时 ArkTS 端 topBarIsHome 保持 false，dialog 隐藏顶栏的
-      // 宽高比分流会失效。
-      HarmonyChannel.setTopBarIsHome(
-        navigationBars[selectedIndex.value] == NavigationBarType.home,
-      );
       HarmonyChannel.setHomeTopBarData(
         tabs: homeController.tabs.map((e) => e.label).toList(),
         hideTopBar: homeController.hideTopBar,
