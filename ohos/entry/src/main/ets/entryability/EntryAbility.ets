@@ -14,6 +14,7 @@ import { windowState } from "../window/WindowState";
 import { appRestart } from "../common/AppRestart";
 import { appRestartWatchdog } from "../common/AppRestartWatchdog";
 import { BackgroundTask } from "../common/BackgroundTask";
+import { prepareMpvCompat } from "../common/MpvCompat";
 
 /// 跨设备接续数据在 want.parameters 中的键
 const CONTINUATION_KEY = "pili_continuation";
@@ -109,6 +110,15 @@ export default class EntryAbility extends FlutterAbility {
   }
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {
+    // 必须在 super.onCreate() 之前：FlutterAbility.onCreate 内部就可能通过
+    // delegate.onWindowStageCreate() → doInitialFlutterViewRun() 启动 Dart 入口，
+    // 而 Dart 的 main() 第一件事就是 MediaKit.ensureInitialized()，那时 libmpv
+    // 已经需要被 dlopen 了。兜底层晚一步就来不及。
+    //
+    // 正常情况下这里是空操作：系统符号齐全时 compat 库停在 RTLD_LOCAL，
+    // 不参与 libmpv 的符号解析（见 ohos/entry/src/main/cpp/mpv_compat.cpp）。
+    prepareMpvCompat();
+
     AppStorage.setOrCreate('shellBarsHidden', false);
     AppStorage.setOrCreate('__scrollHidden', false);
     // AppStorage 是进程级的：引擎重建 / 热重启后新 Dart 会话会重新下发，

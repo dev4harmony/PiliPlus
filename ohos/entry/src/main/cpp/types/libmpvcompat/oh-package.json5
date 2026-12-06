@@ -1,0 +1,6 @@
+{
+  "name": "libmpvcompat.so",
+  "types": "./Index.d.ts",
+  "version": "1.0.0",
+  "description": "libmpv missing-symbol fallback shim (forwards to system impls when present)"
+}

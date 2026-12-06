@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/services/media_kit_state.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/grpc/audio.dart';
 import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
@@ -462,6 +463,11 @@ class AudioController extends GetxController
     if (_hasInit) return;
     _hasInit = true;
     assert(player == null, _subscriptions = null);
+    // libmpv 未能加载时（见 services/media_kit_state.dart），构造 Player 只会
+    // 抛出语义不明的原生异常。直接给出可读原因，由上层提示「播放器不可用」。
+    if (!mediaKitReady) {
+      throw StateError('播放器组件未能初始化（libmpv 加载失败）');
+    }
     player = Player(
       configuration: PlayerConfiguration(
         // 上游用 PlayerConfiguration(options:)，鸿蒙的 media_kit fork 没有这个

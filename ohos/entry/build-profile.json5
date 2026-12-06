@@ -2,6 +2,8 @@
   apiType: "stageMode",
   buildOption: {
     externalNativeOptions: {
+      // libmpv 缺失符号兜底层，见 src/main/cpp/mpv_compat.cpp 顶部的说明。
+      path: "./src/main/cpp/CMakeLists.txt",
       abiFilters: ["arm64-v8a"],
     },
     nativeLib: {
@@ -12,7 +14,7 @@
     "arkOptions": {
       "obfuscation": {
         "ruleOptions": {
-          "enable": true,
+          "enable": false,
           "files": ["./obfuscation-rules.txt"]
         }
       }

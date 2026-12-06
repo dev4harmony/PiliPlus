@@ -1,4 +1,3 @@
-
 {
   "name": "entry",
   "version": "1.0.0",
@@ -6,5 +5,8 @@
   "main": "",
   "author": "",
   "license": "",
-  "dependencies": {},
+  "dependencies": {
+    // libmpv 缺失符号兜底层（NAPI 模块，仅提供诊断接口），见 src/main/cpp。
+    "libmpvcompat.so": "file:./src/main/cpp/types/libmpvcompat"
+  },
 }
