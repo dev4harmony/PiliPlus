@@ -2089,8 +2089,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             // 全屏），竖屏视频全屏保持竖向；其它形态保持跟随系统。
             await OrientationPolicy.setFullScreen(true);
             // 横屏视频等视口真正变横屏再置全屏布局，避免全屏先在竖屏/中间
-            // 尺寸渲染导致比例错误和动画跳变。
-            if (!WindowFacts.isWindowMode && !isVertical) {
+            // 尺寸渲染导致比例错误和动画跳变。不主动转屏（等价旧「不改变当前
+            // 方向」）时窗口不会旋转，跳过等待。
+            if (!WindowFacts.isWindowMode &&
+                !isVertical &&
+                !OrientationPolicy.keepCurrentOrientation) {
               await _waitForLandscapeViewport();
               // 从竖屏强制转横时保持 userLandscape，等下一次传感器变化再跟随；
               // 已经在横屏的自动全屏才收口 systemDecided，防止前摄朝下转竖屏。

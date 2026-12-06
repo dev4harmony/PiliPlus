@@ -140,6 +140,12 @@ abstract final class OrientationPolicy {
     return _windowIsLandscape ? .systemDecided : .userLandscape;
   }
 
+  /// 播放页是否完全跟随系统、不主动转屏——等价旧「不改变当前方向」。
+  ///
+  /// 横屏适配启用（自适应判定开启或强制启用）时成立：此时进入/退出全屏都不
+  /// 等待视口旋转，避免竖屏窗口白等超时才渲染全屏布局。
+  static bool get keepCurrentOrientation => !_effectivePortraitPlayerForm;
+
   /// 当前非全屏播放页是否应向系统发一次「临时转竖屏」（USER_ROTATION_PORTRAIT）。
   /// 退出全屏后据此等待窗口真正变成竖屏，再切非全屏布局。
   static bool get isTemporaryPortrait => current == .userPortrait;
