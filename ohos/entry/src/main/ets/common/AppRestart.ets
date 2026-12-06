@@ -6,7 +6,7 @@ import { playbackStateStore } from "./PlaybackStateStore";
 const TAG = "AppRestart";
 
 /* 看门狗显存占用阈值 */
-export const WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES: number = 2 * 1024 * 1024 * 1024;
+export const WATCHDOG_VIDEO_MEMORY_LIMIT_BYTES: number = 2.2 * 1024 * 1024 * 1024;
 
 /**
  * 看门狗是否在当前设备生效。
