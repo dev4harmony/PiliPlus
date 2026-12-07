@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/rendering.dart'
@@ -138,7 +140,9 @@ class ScaffoldLayout
   SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox> createRenderObject(
     BuildContext context,
   ) {
-    return _RenderScaffoldLayout()..fabSideLocked = fabSideLocked;
+    return _RenderScaffoldLayout()
+      ..fabSideLocked = fabSideLocked
+      ..appBarMaxHeight = _resolveAppBarMaxHeight(context);
   }
 
   @override
@@ -147,7 +151,29 @@ class ScaffoldLayout
     covariant SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox>
     renderObject,
   ) {
-    (renderObject as _RenderScaffoldLayout).fabSideLocked = fabSideLocked;
+    (renderObject as _RenderScaffoldLayout)
+      ..fabSideLocked = fabSideLocked
+      ..appBarMaxHeight = _resolveAppBarMaxHeight(context);
+  }
+
+  /// appBar 的高度上限，null 表示不设上限。
+  ///
+  /// 必须取 appBar 自己声明的 `preferredSize`，不能取整屏可用高度：AppBar 的
+  /// 最外层渲染对象是 `Align(alignment: topCenter)`，而 `Align` 在高度有界时
+  /// **撑满** maxHeight 而不是收缩到子节点高度。若用整屏高度作上限，
+  /// `appBarHeight` 就会等于整屏高，body 被算成 `maxHeight - appBarHeight == 0`，
+  /// 表现为只看到导航栏、正文整块消失。这与 Flutter 官方 `Scaffold` 的算法一致
+  /// （官方也是 `preferredHeightFor(...) + topPadding` 后再交给 `ConstrainedBox`）。
+  double? _resolveAppBarMaxHeight(BuildContext context) {
+    final appBar = this.appBar;
+    if (appBar is! PreferredSizeWidget) return null;
+    final preferred = AppBar.preferredHeightFor(context, appBar.preferredSize);
+    // appBar 默认 primary，自身用 SafeArea 吃掉状态栏内边距；这里把同一份
+    // 内边距并入上限，否则 Align 撑满时会把 SafeArea 需要的空间挤掉。
+    final double topPadding = appBar is AppBar && appBar.primary
+        ? MediaQuery.paddingOf(context).top
+        : 0.0;
+    return preferred + topPadding;
   }
 }
 
@@ -159,6 +185,9 @@ class _RenderScaffoldLayout extends RenderBox
   RenderBox get body => childForSlot(.body)!;
 
   bool fabSideLocked = false;
+
+  /// appBar 高度上限；null 时退化为仅约束宽度（依赖 appBar 自己收缩）。
+  double? appBarMaxHeight;
 
   Offset _getOffset(RenderBox child) {
     return (child.parentData as BoxParentData).offset;
@@ -187,16 +216,32 @@ class _RenderScaffoldLayout extends RenderBox
 
     final appBar = this.appBar;
     if (appBar != null) {
+      // 宽度按可用宽度固定；高度上限取 appBar 自己声明的 preferredSize（见
+      // [ScaffoldLayout._resolveAppBarMaxHeight] 的说明）。
+      //
+      // 不能给整屏高度：AppBar 最外层 `Align` 在高度有界时会撑满 maxHeight，
+      // 于是 appBarHeight 吃掉整屏，body 被压成 0 高度。
+      // 也不能完全无界：AppBar 带 `bottom` 时内部用 Column + Flexible，
+      // 高度无界会抛 "RenderFlex children have non-zero flex but incoming
+      // height constraints are unbounded"，整页布局失败、表现为全白。
+      final maxHeight = appBarMaxHeight;
       final appBarHeight = ChildLayoutHelper.layoutChild(
         appBar,
-        BoxConstraints.tightFor(width: constraints.maxWidth),
+        BoxConstraints(
+          minWidth: constraints.maxWidth,
+          maxWidth: constraints.maxWidth,
+          maxHeight: maxHeight == null
+              ? double.infinity
+              : math.min(maxHeight, constraints.maxHeight),
+        ),
       ).height;
       _setOffset(appBar, .zero);
 
       bodyOffset = Offset(0, appBarHeight);
+      // appBar 实际高度可能超过上限（如字体放大），body 高度不允许为负。
       bodyConstraints = BoxConstraints.tightFor(
         width: constraints.maxWidth,
-        height: constraints.maxHeight - appBarHeight,
+        height: math.max(0.0, constraints.maxHeight - appBarHeight),
       );
     } else {
       bodyOffset = .zero;
@@ -221,6 +266,7 @@ class _RenderScaffoldLayout extends RenderBox
       }
     }
 
+    doPaint(statusBar);
     doPaint(appBar);
     doPaint(body);
     doPaint(fab);
