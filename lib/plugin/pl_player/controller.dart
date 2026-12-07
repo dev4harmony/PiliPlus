@@ -211,6 +211,20 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   int _stallTicks = 0;
   bool _audioInterrupted = false;
 
+  // 鸿蒙弱网下外挂音轨（audio-files）会因连接失败被 mpv 从 track-list 彻底移除，
+  // 只剩 auto/no 两个伪项：画面继续正常播放，却永久无声。这种丢失不能靠
+  // media_kit 的 playback guard 救——guard 只在 hasAudio 为真时补救，而音轨被
+  // 移除后 hasAudio 已是 false，它判定"这个片源本来就没有音频"直接跳过。
+  //
+  // 恢复只能由打开失败事件驱动（不轮询）：mpv 报 "Can not open external file"
+  // 时重新挂载一次外挂音轨。用缓存 URL 先试，失败按退避重试，并限制次数。
+  int _audioReviveAttempts = 0;
+  Timer? _audioReviveTimer;
+  DateTime? _audioReviveNextAt;
+
+  /// 同一片源最多重新挂载几次外挂音轨，超过即放弃（避免对确实拿不到的流死循环）
+  static const int _maxAudioReviveAttempts = 6;
+
   Box setting = GStorage.setting;
 
   // final Durations durations;
@@ -1517,52 +1531,40 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             event.startsWith("Failed to open file")) {
           return;
         }
-        if (isLive) {
-          if (event.startsWith('tcp: ffurl_read returned ') ||
-              event.startsWith("Failed to open https://") ||
-              event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
+        // 外挂音轨打不开：画面可能完全正常，只是没有声音（弱网下最常见）。
+        // 单独处理，只重挂音轨，不动画面。
+        if (_isExternalAudioOpenFailure(event)) {
+          _scheduleAudioRevive();
+          return;
+        }
+        if (event.startsWith('Could not open codec')) {
+          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+          return;
+        }
+        if (event.contains('Invalid NAL unit size') ||
+            event.contains('Error splitting the input into NAL') ||
+            event.contains('Stream ends prematurely')) {
+          Utils.reportError(event);
+          _scheduleStreamRetry('controllerStream.nal.error', refreshPlayer);
+          return;
+        }
+        // 视频流打不开 / TCP 读失败：按需重开整条播放源。
+        if (_isStreamOpenFailure(event)) {
+          if (isLive) {
+            // 直播没有可续播的进度，打不开就直接重开，不必等缓冲卡住。
+            _scheduleStreamRetry(
+              'controllerStream.error.listen',
+              refreshPlayer,
+            );
+          } else {
+            _scheduleStreamRetry(
+              'controllerStream.error.listen',
+              _retryOnBufferStall,
+            );
           }
           return;
         }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
-          EasyThrottle.throttle(
-            'controllerStream.error.listen',
-            const Duration(milliseconds: 10000),
-            () {
-              Timer(const Duration(milliseconds: 3000), () {
-                // if (kDebugMode) {
-                //   debugPrint("isBuffering.value: ${isBuffering.value}");
-                // }
-                // if (kDebugMode) {
-                //   debugPrint("_buffered.value: ${_buffered.value}");
-                // }
-                if (isBuffering.value && buffered.value == 0) {
-                  SmartDialog.showToast(
-                    '视频链接打开失败，重试中',
-                    displayTime: const Duration(milliseconds: 500),
-                  );
-                  refreshPlayer();
-                }
-              });
-            },
-          );
-        } else if (event.contains('Invalid NAL unit size') ||
-            event.contains('Error splitting the input into NAL') ||
-            event.contains('Stream ends prematurely')) {
-          EasyThrottle.throttle(
-            'controllerStream.nal.error',
-            const Duration(milliseconds: 5000),
-            refreshPlayer,
-          );
-          Utils.reportError(event);
-        } else if (event.startsWith('Could not open codec')) {
-          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
-        } else if (!onlyPlayAudio.value) {
+        if (!onlyPlayAudio.value) {
           if (event.startsWith("error running") ||
               event.startsWith("Failed to open .") ||
               event.startsWith("Cannot open") ||
@@ -1576,10 +1578,114 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     ];
   }
 
+  /// 是否为"外挂音轨打开失败"。
+  ///
+  /// mpv 对外部音轨失败单独报这一条，和视频流失败同格式但语义完全不同：
+  /// 画面可以完全正常，只是没有声音。必须在校验 [DataSource.audioSource]
+  /// 之后才认，否则会把视频流失败误当成音频问题去重挂音轨。
+  bool _isExternalAudioOpenFailure(String event) {
+    if (isLive || dataSource.audioSource.isNullOrEmpty) return false;
+    if (event.startsWith("Can not open external file")) return true;
+    // 弱网下更常见的是这条：连接层直接失败，mpv 不区分外部音轨与主文件。
+    // 只有确认音频源存在、且事件里出现的正是这条音频 URL 时才认。
+    return event.startsWith("Failed to open") &&
+        dataSource.audioSource!.isNotEmpty &&
+        event.contains(dataSource.audioSource!.split('?').first);
+  }
+
+  /// 是否为"视频流/主文件打开失败"，需要重开整条播放源。
+  bool _isStreamOpenFailure(String event) =>
+      event.startsWith("Failed to open https://") ||
+      event.startsWith("Can not open external file https://") ||
+      //tcp: ffurl_read returned 0xdfb9b0bb
+      //tcp: ffurl_read returned 0xffffff99
+      event.startsWith('tcp: ffurl_read returned ');
+
+  /// 统一的失败重试调度：按 key 节流，延迟 3s 再执行 [action]。
+  ///
+  /// 收敛原先分散在错误分支里的 EasyThrottle + Timer：直播与点播、NAL 与
+  /// 连接失败原本各写一套，退避与节流口径不一致，改一处容易漏另一处。
+  void _scheduleStreamRetry(String throttleKey, void Function() action) {
+    EasyThrottle.throttle(
+      throttleKey,
+      const Duration(seconds: 10),
+      () => Timer(const Duration(seconds: 3), action),
+    );
+  }
+
+  /// 视频流打不开时的重试动作：仅在真正卡在缓冲且没有任何缓存时才重开，
+  /// 避免打断已经能正常播放的画面。
+  void _retryOnBufferStall() {
+    if (isBuffering.value && buffered.value == 0) {
+      SmartDialog.showToast(
+        '视频链接打开失败，重试中',
+        displayTime: const Duration(milliseconds: 500),
+      );
+      refreshPlayer();
+    }
+  }
+
+  /// 外挂音轨打开失败后的重挂调度（见 [_audioReviveAttempts] 字段注释）。
+  ///
+  /// 事件驱动，不轮询：只有 mpv 明确报出音轨打开失败才走到这里。用缓存 URL
+  /// 先试，仍失败则按 2/4/8… 秒退避重试，超过上限放弃——弱网下这条 URL
+  /// 往往在链路恢复后就能打开，退避正好给网络留出恢复时间。
+  void _scheduleAudioRevive() {
+    if (!OS.isHarmony) return;
+    if (_audioReviveTimer != null) return;
+    if (_audioReviveAttempts >= _maxAudioReviveAttempts) return;
+    final now = DateTime.now();
+    final nextAt = _audioReviveNextAt;
+    final delay = nextAt == null ? Duration.zero : nextAt.difference(now);
+    _audioReviveTimer = Timer(
+      delay.isNegative ? Duration.zero : delay,
+      () {
+        _audioReviveTimer = null;
+        unawaited(_reviveExternalAudio());
+      },
+    );
+  }
+
+  /// 重新挂载外挂音轨并选中。
+  Future<void> _reviveExternalAudio() async {
+    final p = _videoPlayerController?.platform?.maybeAsNativePlayer;
+    if (p == null || p.disposed) return;
+    final uri = dataSource.audioSource;
+    if (uri.isNullOrEmpty) return;
+    _audioReviveAttempts++;
+    if (kDebugMode) {
+      debugPrint(
+        '[audio-revive] external audio lost, re-adding '
+        '(attempt $_audioReviveAttempts/$_maxAudioReviveAttempts)',
+      );
+    }
+    try {
+      await p.command(['audio-add', uri!, 'select', 'external', 'auto']);
+      // 挂上即可，成功与否由下一次失败事件决定，不在这里轮询校验。
+      _audioReviveNextAt = null;
+    } catch (e) {
+      _audioReviveNextAt = DateTime.now().add(
+        _audioReviveBackoff(_audioReviveAttempts),
+      );
+      if (kDebugMode) debugPrint('[audio-revive] failed: $e');
+    }
+  }
+
+  /// 重挂外挂音轨的退避间隔：2s、4s、8s…，上限 30s
+  static Duration _audioReviveBackoff(int attempt) {
+    final shift = (attempt - 1).clamp(0, 4);
+    final seconds = 2 << shift;
+    return Duration(seconds: seconds > 30 ? 30 : seconds);
+  }
+
   /// 移除事件监听
   void _removeListeners() {
     _stallWatchdog?.cancel();
     _stallWatchdog = null;
+    _audioReviveTimer?.cancel();
+    _audioReviveTimer = null;
+    _audioReviveAttempts = 0;
+    _audioReviveNextAt = null;
     if (Floating().onPipAction == _onPipAction) {
       Floating().onPipAction = null;
     }
