@@ -62,6 +62,7 @@ export interface DeviceFormSnapshot {
 }
 
 export type DeviceFormListener = (snapshot: DeviceFormSnapshot) => void;
+export type FoldTransitionListener = (folding: boolean) => void;
 
 export class DeviceFormState {
   private snapshot: DeviceFormSnapshot = {
@@ -70,6 +71,8 @@ export class DeviceFormState {
     horizontalLayout: false,
   };
   private listener: DeviceFormListener | null = null;
+  private transitionListener: FoldTransitionListener | null = null;
+  private transitioning: boolean = false;
   private foldListening: boolean = false;
   private modeListening: boolean = false;
   private sizeListening: boolean = false;
@@ -79,10 +82,12 @@ export class DeviceFormState {
   private generation: number = 0;
 
   private foldCallback = (): void => {
+    this.setTransitioning(true);
     this.requestRecheck();
   };
 
   private foldModeCallback = (): void => {
+    this.setTransitioning(true);
     // 内容完成内/外屏切换：立即更新横屏适配自动值（稳定读只做兜底），
     // 保证随后由窗口尺寸变化触发的 rebuild 能读到新布局形态。
     this.refreshLayoutNow();
@@ -93,6 +98,15 @@ export class DeviceFormState {
   private sizeCallback = (): void => {
     this.requestRecheck();
   };
+
+  private setTransitioning(value: boolean): void {
+    if (this.transitioning === value) return;
+    this.transitioning = value;
+    const listener = this.transitionListener;
+    if (listener !== null) {
+      listener(value);
+    }
+  }
 
   isPortraitForm(): boolean {
     return this.snapshot.portraitForm;
@@ -218,8 +232,12 @@ export class DeviceFormState {
   }
 
   /** 首次读取并开始监听折叠状态（幂等）。 */
-  attach(listener: DeviceFormListener): void {
+  attach(
+    listener: DeviceFormListener,
+    transitionListener: FoldTransitionListener,
+  ): void {
     this.listener = listener;
+    this.transitionListener = transitionListener;
     const initial = this.readSnapshotOrNull();
     if (initial !== null) {
       this.snapshot = initial;
@@ -298,6 +316,8 @@ export class DeviceFormState {
         // 窗口已销毁
       }
     }
+    this.setTransitioning(false);
+    this.transitionListener = null;
     this.win = null;
   }
 
@@ -337,7 +357,7 @@ export class DeviceFormState {
   /** 去抖后做稳定读重判（foldStatusChange / windowSizeChange 触发）。 */
   private requestRecheck(): void {
     this.cancelRecheck();
-    const gen = this.generation;
+    const gen = ++this.generation;
     this.recheckTimer = setTimeout(() => {
       this.recheckTimer = -1;
       if (gen !== this.generation) {
@@ -362,6 +382,8 @@ export class DeviceFormState {
       if (second === null) {
         if (attempt + 1 < STABLE_MAX_ATTEMPTS) {
           this.readStable(gen, attempt + 1);
+        } else {
+          this.setTransitioning(false);
         }
         return;
       }
@@ -371,6 +393,7 @@ export class DeviceFormState {
         first.horizontalLayout === second.horizontalLayout;
       if (stable || attempt + 1 >= STABLE_MAX_ATTEMPTS) {
         this.adopt(second);
+        this.setTransitioning(false);
         return;
       }
       this.readStable(gen, attempt + 1);
