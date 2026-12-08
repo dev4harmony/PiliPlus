@@ -221,6 +221,17 @@ abstract final class OrientationPolicy {
   /// 横屏适配模式变化：非播放页方向随模式变，重新下发一次策略。
   static void onHorizontalLayoutModeChanged() => _sync(force: true);
 
+  /// 回前台时重新对账全屏方向策略，覆盖后台窗口重建或系统重置方向的情况。
+  /// 横屏视频在旋转锁关闭时重新进入临时横屏，等设备下一次传感器方向变化再
+  /// 跟随，与官方客户端一致；不会因回前台时设备竖置而立即退出全屏。
+  static Future<void> onForeground() async {
+    if (!OS.isHarmony || !_initialized || !_fullScreen) return;
+    if (_autoRotateEnabled && !_videoVertical && _effectivePortraitPlayerForm) {
+      _keepUserLandscape = true;
+    }
+    await _sync(force: true);
+  }
+
   /// 进入全屏后窗口已真正变成横屏：按进入前的窗口方向收口策略。
   ///
   /// 从竖屏进入且旋转锁关闭时保持 [userLandscape]，否则竖向正置的设备会被
