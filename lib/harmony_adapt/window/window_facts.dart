@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// 鸿蒙窗口形态在 Dart 侧的事实状态。
 ///
 /// 只保存「窗口现在是什么形态」，不做任何副作用：小窗缩放、装饰栏策略等由
@@ -25,6 +27,9 @@ abstract final class WindowFacts {
   /// 此模式下窗口宽高比不代表设备方向，且窗口无法旋转到全屏横屏，仍应按
   /// isFullScreen 渲染全屏布局。
   static bool isWindowMode = false;
+
+  /// 折叠状态切换是否仍在进行；视频页据此忽略过渡帧的自动全屏请求。
+  static final ValueNotifier<bool> foldTransition = ValueNotifier(false);
 
   /// 原生自绘标题带是否可见（仅自由窗口形态有意义）。
   static bool titleBarVisible = false;

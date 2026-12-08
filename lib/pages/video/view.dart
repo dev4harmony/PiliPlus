@@ -236,6 +236,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoSourceInit();
 
     addObserverMobile(this);
+    WindowFacts.foldTransition.addListener(_onFoldTransitionChange);
   }
 
   // 获取视频资源，初始化播放器
@@ -251,6 +252,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   void positionListener(Duration position) {
     videoDetailController.playedTime = position;
+  }
+
+  void _onFoldTransitionChange() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   @override
@@ -429,6 +435,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    WindowFacts.foldTransition.removeListener(_onFoldTransitionChange);
     _pipModeWorker?.dispose();
     plPlayerController
       ?..removeStatusLister(playerListener)
@@ -647,13 +654,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       final player = videoDetailController.plPlayerController;
       final aspectIsOrientation =
           !OS.isHarmony ||
-          (!WindowFacts.isMiniWindow && !WindowFacts.isWindowMode);
+          (!WindowFacts.isMiniWindow &&
+              !WindowFacts.isWindowMode &&
+              !WindowFacts.foldTransition.value);
       if (!isPortrait &&
           !isFullScreen &&
           aspectIsOrientation &&
           // 鸿蒙mate80开启旋转锁定后，退出全屏一段时间仍为横屏 + 非全屏，若不抑制会被自动进全屏拉回。
           !player.suppressAutoFullScreen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (WindowFacts.foldTransition.value) return;
           player.triggerFullScreen(
             status: true,
             isManualFS: false,
