@@ -2215,10 +2215,44 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 手动与自动退出一视同仁：窗口从横屏转回竖屏总有延迟，这段时间里窗口宽高比
   /// 仍是横屏，不抑制就会被立刻拉回全屏。传感器驱动的进全屏（landscape 分支）
   /// 不看这个时间戳，所以退出后立刻转回横屏依然能正常进全屏。
+  static const _autoFullScreenSuppression = Duration(milliseconds: 600);
   DateTime _lastFsExitAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Duration get autoFullScreenSuppressionRemaining {
+    final remaining =
+        _autoFullScreenSuppression - DateTime.now().difference(_lastFsExitAt);
+    return remaining.inMilliseconds > 0 ? remaining : Duration.zero;
+  }
+
   bool get suppressAutoFullScreen =>
-      DateTime.now().difference(_lastFsExitAt) <
-      const Duration(milliseconds: 600);
+      autoFullScreenSuppressionRemaining > Duration.zero;
+
+  bool _foregroundResyncing = false;
+  bool get foregroundResyncing => _foregroundResyncing;
+
+  Future<void> resyncForegroundState() async {
+    if (!OS.isHarmony || _foregroundResyncing) return;
+    _foregroundResyncing = true;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      await resyncSystemBars();
+      await OrientationPolicy.onForeground();
+      if (PlatformUtils.isMobile &&
+          !horizontalScreen &&
+          isFullScreen.value &&
+          !isVertical &&
+          !WindowFacts.isWindowMode &&
+          !WindowFacts.isFreeWindowMode) {
+        await _waitForLandscapeViewport();
+      }
+      await resyncSystemBars();
+      // 等 MediaQuery 跟随最终视口更新后再放开自动退出，避免用旧方向误判。
+      await WidgetsBinding.instance.endOfFrame;
+    } finally {
+      _foregroundResyncing = false;
+    }
+  }
+
   // 每次读取而不缓存：播放器是跨页面存活的单例，缓存会让在设置页改完
   // 「默认全屏方向」后本次会话仍用旧值，表现为「改了没反应」。
   // horizontalScreen 同理：鸿蒙上它由设备形态/内外屏自动判定，折叠切换后
