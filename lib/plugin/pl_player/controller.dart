@@ -199,6 +199,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final tryLook = !Accounts.get(AccountType.video).isLogin && Pref.p1080;
 
   late DataSource dataSource;
+  Volume? _volume;
+  Duration? _lastValidPosition;
+  bool _isRefreshingPlayer = false;
+  int _dataSourceLoadSeq = 0;
 
   Timer? _timer;
 
@@ -237,6 +241,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   int _streamRetryAttempts = 0;
   Timer? _streamRetryTimer;
   DateTime? _streamRetryNextAt;
+  int? _streamRetryStallPositionMs;
+  int? _recoveryBaselinePosMs;
+
+  /// 首次收到流错误后的自愈观察期：给 mpv `stream-lavf-o: reconnect=1` 与已有缓冲区留出恢复窗口
+  static const Duration _streamRetryInitialDelay = Duration(seconds: 3);
 
   /// 快速段（重开缓存 URL）的尝试次数上限，超过后转入慢速段
   static const int _streamRetryFastAttempts = 3;
@@ -246,6 +255,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 慢速段的固定间隔：换签名有网络开销，不宜过密
   static const Duration _streamRetrySlowInterval = Duration(seconds: 30);
+
+  /// 重试后需连续非缓冲推进满该时长，才认定播放真正恢复并清零连续失败计数
+  static const int _recoveryConfirmAdvanceMs = 500;
 
   Box setting = GStorage.setting;
 
@@ -1023,6 +1035,20 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _dataSourceLoadSeq++;
+      final isSameMedia =
+          !isLive &&
+          !this.isLive &&
+          bvid != null &&
+          cid != null &&
+          bvid == _bvid &&
+          cid == this.cid;
+      _resetAudioRevive();
+      _resetStreamRetry();
+      _lastValidPosition = isLive
+          ? null
+          : (seekTo ?? (isSameMedia ? _lastValidPosition : null));
+      _volume = volume;
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -1257,63 +1283,73 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
 
-    final Map<String, String> extras = {};
-
-    if (dataSource is FileSource) {
-      extras['cache'] = 'no';
-    } else {
-      if (isLive) {
-        extras.addAll(liveBuffer);
-      } else {
-        extras.addAll(buffer);
-      }
-    }
-
-    String video = dataSource.videoSource;
-    if (dataSource.audioSource case final audio? when (audio.isNotEmpty)) {
-      if (onlyPlayAudio.value) {
-        video = audio;
-      } else {
-        var audioUri = Platform.isWindows
-            ? audio.replaceAll(';', '\\;')
-            : audio.replaceAll(':', '\\:');
-        extras['audio-files'] = audioUri;
-        player.platform!.maybeAsNativePlayer.setProperty(
-          'audio-files',
-          audioUri,
-        );
-      }
-      audioFilterExtras(volume, map: extras);
-    } else {
-      // 修复 Bug：从视频页返回直播间后，声音变成刚才视频的声音。
-      // 原因：当前版本改用 NativePlayer.setProperty 直接设置 audio-files，
-      // 该属性会持久化在复用的 Player 实例上；而 2.0.1 及之前版本是通过
-      // Media.extras 传入 audio-files，每次 player.open 都会随新 Media 重置。
-      // 当切换到无单独音频源的内容（如直播、关闭听视频）时，必须主动清空
-      // audio-files，否则旧视频的外部音轨会继续播放，导致画面与声音不一致。
-      player.platform!.maybeAsNativePlayer.setProperty('audio-files', '');
-    }
+    final media = await _buildPlaybackMedia(
+      player,
+      dataSource: dataSource,
+      start: seekTo,
+      volume: volume ?? _volume,
+    );
 
     assert(!isLive || seekTo == null);
     await player.open(
-      Media(
-        video,
-        httpHeaders: {
-          'user-agent': BrowserUa.pc,
-          'referer': HttpString.baseUrl,
-        },
-        start: seekTo,
-        extras: extras.isEmpty ? null : extras,
-      ),
+      media,
       play: false,
     );
   }
 
-  Future<bool?> refreshPlayer() async {
+  Future<Media> _buildPlaybackMedia(
+    Player player, {
+    required DataSource dataSource,
+    required Duration? start,
+    Volume? volume,
+  }) async {
+    final Map<String, String> extras = {};
+
+    if (dataSource is FileSource) {
+      extras['cache'] = 'no';
+    } else if (isLive) {
+      extras.addAll(liveBuffer);
+    } else {
+      extras.addAll(buffer);
+    }
+
+    final nativePlayer = player.platform!.maybeAsNativePlayer;
+    String video = dataSource.videoSource;
+    if (dataSource.audioSource case final audio? when audio.isNotEmpty) {
+      if (onlyPlayAudio.value) {
+        video = audio;
+        await nativePlayer.setProperty('audio-files', '');
+      } else {
+        final audioUri = Platform.isWindows
+            ? audio.replaceAll(';', '\\;')
+            : audio.replaceAll(':', '\\:');
+        extras['audio-files'] = audioUri;
+        await nativePlayer.setProperty('audio-files', audioUri);
+      }
+      audioFilterExtras(volume, map: extras);
+    } else {
+      // 修复 Bug：从视频页返回直播间或切到无独立音轨源时，主动清空持久化在复用
+      // Player 实例上的 audio-files，防止旧视频的外挂音轨继续播放。
+      await nativePlayer.setProperty('audio-files', '');
+    }
+
+    return Media(
+      video,
+      httpHeaders: const {
+        'user-agent': BrowserUa.pc,
+        'referer': HttpString.baseUrl,
+      },
+      start: isLive ? null : start,
+      extras: extras.isEmpty ? null : extras,
+    );
+  }
+
+  Future<bool?> refreshPlayer({bool? play}) async {
     if (dataSource is FileSource) {
       return null;
     }
-    if (_videoPlayerController == null) {
+    final player = _videoPlayerController;
+    if (player == null) {
       // SmartDialog.showToast('视频播放器为空，请重新进入本页面');
       return false;
     }
@@ -1321,38 +1357,39 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       SmartDialog.showToast('视频源为空，请重新进入本页面');
       return false;
     }
-    String? audioUri;
-    if (!isLive) {
-      if (dataSource.audioSource.isNullOrEmpty) {
-        SmartDialog.showToast('音频源为空');
-      } else {
-        audioUri = Platform.isWindows
-            ? dataSource.audioSource!.replaceAll(';', '\\;')
-            : dataSource.audioSource!.replaceAll(':', '\\:');
-        await (_videoPlayerController!.platform!).maybeAsNativePlayer
-            .setProperty('audio-files', audioUri);
-      }
-    } else {
-      // 与 _createVideoController 保持一致：直播等无外部音频源的场景下，
-      // 刷新播放源前必须清空残留的 audio-files，防止旧视频音频继续播放。
-      await (_videoPlayerController!.platform!).maybeAsNativePlayer.setProperty(
-        'audio-files',
-        '',
-      );
+    if (!isLive && dataSource.audioSource == null) {
+      SmartDialog.showToast('音频源为空');
     }
-    await _videoPlayerController!.open(
-      Media(
-        dataSource.videoSource,
-        start: isLive ? null : Duration(milliseconds: positionInMilliseconds),
-        // 与 _createVideoController 保持一致：值不加引号。mpv 按字面处理该属性，
-        // 之前写成 '"$audioUri"' 会让引号成为路径的一部分，日志表现为
-        // `Cannot open file '"https://...'`，即重试反而把音轨彻底弄坏。
-        extras: audioUri == null ? null : {'audio-files': audioUri},
-      ),
-      play: true,
+    final livePosMs = positionInMilliseconds;
+    final resumePos = isLive
+        ? null
+        : (livePosMs > 0
+              ? Duration(milliseconds: livePosMs)
+              : (_lastValidPosition ??
+                    (position.value > 0
+                        ? Duration(seconds: position.value)
+                        : null)));
+    if (resumePos != null && resumePos > Duration.zero) {
+      _lastValidPosition = resumePos;
+    }
+    _recoveryBaselinePosMs = null;
+    final media = await _buildPlaybackMedia(
+      player,
+      dataSource: dataSource,
+      start: resumePos,
+      volume: _volume,
     );
+    final shouldPlay = play ?? !_pauseRequestedByApp;
+    _isRefreshingPlayer = true;
+    try {
+      await player.open(
+        media,
+        play: shouldPlay,
+      );
+    } finally {
+      _isRefreshingPlayer = false;
+    }
     return true;
-    // seekTo(currentPos);
   }
 
   // 开始播放
@@ -1447,8 +1484,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           _stopWakeLockTimer();
           _updatePlaybackState();
           WakelockPlus.enable();
-          // 播放真正恢复：连续失败计数到此为止，下次再出问题重新从快速段开始。
-          _resetStreamRetry();
+          // 注意：不能在 playing == true 瞬间清零 _resetStreamRetry()。
+          // media_kit 的 open(play: true) 在真正发起网络连接前就会同步推送
+          // playing = true，在此处清零会导致每次 refreshPlayer() 刚调用就把
+          // _streamRetryAttempts 与退避计时抹掉，永远卡在 attempt 1 无法退避或换签名。
+          // 真正的恢复清零放到 stream.position 确认画面进度实际推进后执行。
 
           if (_isAutoEnterPip) {
             if (_isCurrVideoPage) {
@@ -1515,6 +1555,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       /// position
       stream.position.listen((Duration position) {
+        // refreshPlayer -> player.open 内部会先执行 stop(open: true) 并推送一次 0，
+        // 若当前带有非零续播进度，忽略这次合成的归零事件，避免 UI 闪回 00:00、
+        // 误写 0s 心跳以及冲掉页面的 playedTime。
+        if (_isRefreshingPlayer &&
+            position == Duration.zero &&
+            (_lastValidPosition?.inMilliseconds ?? 0) > 0) {
+          return;
+        }
+        _onPositionForRecovery(position);
+
         final posInSeconds = position.inSeconds;
 
         if (posInSeconds != this.position.value) {
@@ -1600,7 +1650,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 画面可以完全正常，只是没有声音。必须在校验 [DataSource.audioSource]
   /// 之后才认，否则会把视频流失败误当成音频问题去重挂音轨。
   bool _isExternalAudioOpenFailure(String event) {
-    if (isLive || dataSource.audioSource.isNullOrEmpty) return false;
+    if (isLive || onlyPlayAudio.value || dataSource.audioSource.isNullOrEmpty) {
+      return false;
+    }
     if (event.startsWith("Can not open external file")) return true;
     // 弱网下更常见的是这条：连接层直接失败，mpv 不区分外部音轨与主文件。
     // 只有确认音频源存在、且事件里出现的正是这条音频 URL 时才认。
@@ -1617,15 +1669,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       //tcp: ffurl_read returned 0xffffff99
       event.startsWith('tcp: ffurl_read returned ');
 
-  /// 视频流打不开时的重新拉取调度（见 [_streamRetryAttempts] 字段注释）。
-  ///
-  /// 事件驱动不轮询；所有尝试都先设退避，绝不在上一次失败尚未退避时立刻再打
-  /// 一次——连续几个错误事件就能把快速段的预算瞬间耗尽，这正是原实现的毛病。
-  void _scheduleStreamRecover() {
-    if (_streamRetryTimer != null) return;
-    final now = DateTime.now();
-    final nextAt = _streamRetryNextAt;
-    final delay = nextAt == null ? Duration.zero : nextAt.difference(now);
+  void _armStreamRecoverTimer(Duration delay, int stallPosMs) {
+    _streamRetryTimer?.cancel();
+    _streamRetryStallPositionMs = stallPosMs;
     _streamRetryTimer = Timer(
       delay.isNegative ? Duration.zero : delay,
       () {
@@ -1635,21 +1681,118 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     );
   }
 
-  /// 播放真正恢复时清零连续失败计数（见 [_streamRetryAttempts] 字段注释）。
-  void _resetStreamRetry() {
-    if (_streamRetryTimer == null && _streamRetryNextAt == null) {
-      _streamRetryAttempts = 0;
+  /// 视频流异常时的恢复调度（见 [_streamRetryAttempts] 字段注释）。
+  ///
+  /// 首次收到错误事件时必须先留出 [_streamRetryInitialDelay]（3s）观察期：
+  /// 正常播放期间 CDN 关闭空闲 Keep-Alive 连接也会打印 `tcp: ffurl_read returned ...`
+  /// 或 `Stream ends prematurely`，但 mpv 已开启 `stream-lavf-o: reconnect=1`
+  /// 且缓冲区通常仍有充足余量，0ms 立即重开会直接销毁已缓存内容造成卡顿。
+  void _scheduleStreamRecover() {
+    if (_streamRetryTimer != null) return;
+    if (_videoPlayerController == null ||
+        _playerCount == 0 ||
+        _processing ||
+        _isRefreshingPlayer ||
+        dataSource is FileSource ||
+        _pauseRequestedByApp ||
+        _audioInterrupted) {
       return;
     }
+    final now = DateTime.now();
+    final nextAt = _streamRetryNextAt;
+    final delay = nextAt == null
+        ? _streamRetryInitialDelay
+        : nextAt.difference(now);
+    _armStreamRecoverTimer(delay, positionInMilliseconds);
+  }
+
+  /// 进度实际推进时确认播放恢复，清零连续失败计数。
+  void _onPositionForRecovery(Duration position) {
+    final posMs = position.inMilliseconds;
+    if (posMs > 0 && !isLive) {
+      _lastValidPosition = position;
+    }
+    if (!playerStatus.isPlaying || isBuffering.value || posMs <= 0) {
+      return;
+    }
+    if (_streamRetryAttempts > 0 || _audioReviveAttempts > 0) {
+      final baseline = _recoveryBaselinePosMs;
+      if (baseline == null || posMs < baseline) {
+        _recoveryBaselinePosMs = posMs;
+      } else if (posMs - baseline >= _recoveryConfirmAdvanceMs) {
+        _resetStreamRetry();
+        _audioReviveAttempts = 0;
+        _audioReviveNextAt = null;
+      }
+    }
+  }
+
+  /// 清理流重开定时器与连续失败计数。
+  void _resetStreamRetry() {
     _streamRetryTimer?.cancel();
     _streamRetryTimer = null;
     _streamRetryNextAt = null;
     _streamRetryAttempts = 0;
+    _streamRetryStallPositionMs = null;
+    _recoveryBaselinePosMs = null;
+  }
+
+  void _resetAudioRevive() {
+    _audioReviveTimer?.cancel();
+    _audioReviveTimer = null;
+    _audioReviveAttempts = 0;
+    _audioReviveNextAt = null;
+  }
+
+  /// 观察期结束后核实播放器是否真的卡死，避免误杀仍在平滑播放或已暂停/已播完的视频。
+  bool _shouldProceedWithStreamRecover() {
+    if (_videoPlayerController == null ||
+        _playerCount == 0 ||
+        _processing ||
+        dataSource is FileSource) {
+      return false;
+    }
+    if (_pauseRequestedByApp || _audioInterrupted) {
+      _resetStreamRetry();
+      return false;
+    }
+    final currentPosMs = positionInMilliseconds;
+    if (!isLive) {
+      final durMs = durationInMilliseconds;
+      // 接近片尾的自然播完不算网络卡死；但远未到片尾的提前假 EOF（连续读失败导致）仍允许恢复
+      if (playerStatus.isCompleted &&
+          durMs > 0 &&
+          currentPosMs >= durMs - 3000) {
+        _resetStreamRetry();
+        return false;
+      }
+      if (!playerStatus.isPlaying && !playerStatus.isCompleted) {
+        _resetStreamRetry();
+        return false;
+      }
+    } else if (!playerStatus.isPlaying) {
+      _resetStreamRetry();
+      return false;
+    }
+
+    final stallPosMs = _streamRetryStallPositionMs;
+    final progressed = stallPosMs != null && currentPosMs > stallPosMs;
+    if (progressed) {
+      if (!isBuffering.value) {
+        // 观察期内画面仍在正常推进且未卡缓冲：后台重连已自愈或缓存充足，直接忽略本次错误
+        _resetStreamRetry();
+        return false;
+      }
+      // 错误发生后先把剩余小段缓存播完才进入卡缓冲：以当前停滞点再观察一个窗口，暂不计入失败次数
+      _armStreamRecoverTimer(_streamRetryInitialDelay, currentPosMs);
+      return false;
+    }
+    return true;
   }
 
   /// 重新打开整条播放源。直播与点播共用，点播会从当前进度续播。
   Future<void> _recoverStream() async {
-    if (_videoPlayerController == null) return;
+    if (!_shouldProceedWithStreamRecover()) return;
     _streamRetryAttempts++;
     // 直播没有可续播的进度，且换流靠同一通道即可，始终走快速段。
     final fast = isLive || _streamRetryAttempts <= _streamRetryFastAttempts;
@@ -1674,29 +1817,52 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     );
     if (fast) {
       try {
-        await refreshPlayer();
+        await refreshPlayer(play: !_pauseRequestedByApp);
       } catch (e) {
         if (kDebugMode) debugPrint('[stream-recover] refresh failed: $e');
       }
     } else {
       // 缓存 URL 已反复失败：改由页面重新请求 playurl 换新签名。
       // 切网或超时后旧签名的 deadline/upsig 可能已失效，重放旧 URL 只会继续失败。
-      _requestStreamReload();
+      final reloaded = await _requestStreamReload();
+      // 持续断网时 playurl 请求本身会失败，不会触发新的 player.open 与 mpv 错误事件；
+      // 按慢速间隔主动续挂下一次重试，待网络恢复后即可自动拉起。
+      if (!reloaded &&
+          _videoPlayerController != null &&
+          _playerCount > 0 &&
+          !_pauseRequestedByApp) {
+        _scheduleStreamRecover();
+      }
     }
   }
 
-  /// 请求页面控制器重新取流（换新签名）。
+  /// 请求页面控制器重新取流（换新签名），返回是否成功触发了新的 setDataSource。
   ///
   /// sourceOwner 是当前持有播放器的页面控制器（视频页提供 queryVideoUrl），
   /// 用 dynamic 调用以免播放器层反向依赖页面层。
-  void _requestStreamReload() {
+  Future<bool> _requestStreamReload() async {
     final owner = sourceOwner;
-    if (owner == null) return;
+    if (owner == null) return false;
+    final seqBefore = _dataSourceLoadSeq;
     try {
-      (owner as dynamic).queryVideoUrl(fromReset: true);
+      if (!isLive &&
+          _lastValidPosition != null &&
+          _lastValidPosition! > Duration.zero) {
+        final dynamic dynOwner = owner;
+        if (dynOwner.playedTime == null ||
+            dynOwner.playedTime == Duration.zero) {
+          dynOwner.playedTime = _lastValidPosition;
+        }
+      }
+      final res = (owner as dynamic).queryVideoUrl(fromReset: true);
+      if (res is Future) {
+        await res;
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('[stream-recover] reload request failed: $e');
+      return false;
     }
+    return _dataSourceLoadSeq != seqBefore;
   }
 
   /// 快速段退避：2.5s、5s、10s
@@ -1762,14 +1928,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _removeListeners() {
     _stallWatchdog?.cancel();
     _stallWatchdog = null;
-    _audioReviveTimer?.cancel();
-    _audioReviveTimer = null;
-    _audioReviveAttempts = 0;
-    _audioReviveNextAt = null;
-    _streamRetryTimer?.cancel();
-    _streamRetryTimer = null;
-    _streamRetryAttempts = 0;
-    _streamRetryNextAt = null;
+    _resetAudioRevive();
+    _resetStreamRetry();
     if (Floating().onPipAction == _onPipAction) {
       Floating().onPipAction = null;
     }
@@ -1830,6 +1990,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Future<void> seekTo(Duration position) async {
     if (_playerCount == 0) return;
 
+    if (!isLive) {
+      _lastValidPosition = position;
+    }
+    if (_streamRetryStallPositionMs != null) {
+      _streamRetryStallPositionMs = position.inMilliseconds;
+    }
+    _recoveryBaselinePosMs = null;
     _heartDuration = position.inSeconds;
 
     danmakuController?.clear();
@@ -2391,8 +2558,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final live = positionInMilliseconds;
     final pos = live > 0
         ? Duration(milliseconds: live)
-        : Duration(seconds: position.value);
-    await _createVideoController(dataSource, pos, null, isRebuild: true);
+        : (_lastValidPosition ?? Duration(seconds: position.value));
+    await _createVideoController(dataSource, pos, _volume, isRebuild: true);
     if (_videoPlayerController == null) return;
     // 重建出来的是一个全新的 Player，倍速回到了默认值 1.0，而 UI 上的
     // _playbackSpeed 没变——不重新应用就会「显示 2.0x，实际 1.0x」。
