@@ -1,8 +1,5 @@
-import 'package:flutter/material.dart'
-    hide NavigationDrawer, NavigationDrawerDestination, Text;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart'
-    hide Scaffold, Material, InkWell, InkResponse, Theme, AnimatedTheme;
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('tablet sidebar reproduces drawer layout assert', (tester) async {

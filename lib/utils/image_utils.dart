@@ -165,7 +165,7 @@ abstract final class ImageUtils {
         SmartDialog.showToast('保存失败');
         return false;
       }
-      if (PlatformUtils.isMobile) {
+      if (PlatformUtils.isMobile || OS.isHarmony) {
         final saveList = <SaveFileData>[];
         for (final i in result) {
           saveList.add(

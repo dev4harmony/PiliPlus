@@ -19,6 +19,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:os_type/os_type.dart';
 import 'package:re_highlight/languages/json.dart';
 import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/styles/base16/github.dart';
@@ -213,7 +214,7 @@ Future<void> _exportAllDataToArchive() async {
   final name =
       'piliplus_data_'
       '${DateFormatUtils.only0_9.format(DateTime.now())}.zip';
-  if (PlatformUtils.isDesktop) {
+  if (PlatformUtils.isDesktop && !OS.isHarmony) {
     final path = await FilePicker.saveFile(
       fileName: name,
       bytes: Uint8List(0),

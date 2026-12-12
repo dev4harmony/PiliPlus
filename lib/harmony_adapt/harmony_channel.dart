@@ -107,6 +107,10 @@ abstract class HarmonyChannel {
         break;
       // 设备形态变化（折叠/展开、内外屏切换）：细长竖屏形态、播放页竖屏形态
       // 与横屏适配自动值。
+      case 'onFoldTransitionChange':
+        WindowFacts.foldTransition.value =
+            call.arguments['folding'] as bool? ?? false;
+        break;
       case 'onDeviceFormChange':
         final portraitForm = call.arguments['portraitForm'] as bool? ?? false;
         final portraitPlayerForm =

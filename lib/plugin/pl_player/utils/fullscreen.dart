@@ -104,6 +104,13 @@ Future<void>? fullMode() {
 
 bool _showSystemBar = true;
 bool get showSystemBar_ => _showSystemBar;
+
+/// 回前台或窗口恢复时绕过去重，按当前期望重新下发系统栏状态。
+Future<void>? resyncSystemBars() {
+  if (!OS.isHarmony) return null;
+  return SystemBars.resync(hidden: !_showSystemBar);
+}
+
 Future<void>? hideSystemBar() {
   if (!_showSystemBar) {
     return null;

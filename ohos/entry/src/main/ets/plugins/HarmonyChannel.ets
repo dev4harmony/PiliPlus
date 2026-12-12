@@ -91,6 +91,8 @@ export default class HarmonyChannel implements FlutterPlugin, AbilityAware {
         'portraitPlayerForm': snapshot.portraitPlayerForm,
         'horizontalLayout': snapshot.horizontalLayout,
       });
+    }, (folding: boolean): void => {
+      this.channel?.invokeMethod("onFoldTransitionChange", { 'folding': folding });
     });
     // // 监听画面方向
     // display.on('change', () => {

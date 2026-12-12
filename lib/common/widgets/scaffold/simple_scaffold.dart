@@ -87,6 +87,7 @@ class _SimpleScaffoldState extends State<SimpleScaffold>
     return Material(
       color: widget.backgroundColor,
       child: ScaffoldLayout(
+        // 鸿蒙：系统状态栏区域无法接收点击，补一块透明命中区用于点状态栏回顶。
         statusBar: MetaData(
           key: _statusBarKey,
           behavior: HitTestBehavior.translucent,
