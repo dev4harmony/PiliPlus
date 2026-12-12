@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+6281
+version: 2.2.1+6288
 
 environment:
   sdk: ">=3.13.0"
@@ -353,8 +353,7 @@ dependency_overrides:
     git:
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
       path: "flutter_inappwebview"
-      # br_v6.1.5_ohos_dev 最新（含 PR #325「inappwebview 接入hcpp」）
-      ref: "eb931a01a060f80bad6175d8238300f7b855ea7e"
+      ref: "br_v6.1.5_ohos_dev"
   flutter_inappwebview_platform_interface:
     git:
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"

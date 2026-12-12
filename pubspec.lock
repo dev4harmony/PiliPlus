@@ -655,8 +655,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: "br_v6.1.5_ohos_dev"
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "6.1.5"
@@ -664,8 +664,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_android
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "1.1.3"
@@ -682,8 +682,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_ios
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "1.1.2"
@@ -691,8 +691,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_macos
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "1.1.2"
@@ -700,8 +700,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_ohos
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "1.1.3"
@@ -718,8 +718,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_web
-      ref: eb931a01a060f80bad6175d8238300f7b855ea7e
-      resolved-ref: eb931a01a060f80bad6175d8238300f7b855ea7e
+      ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
+      resolved-ref: a5cf4dd9cc4c9087b344fbc81ac38636a2caa5e6
       url: "https://gitcode.com/CPF-Flutter/flutter_inappwebview.git"
     source: git
     version: "1.1.2"
@@ -1195,7 +1195,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "408812044f8974a75c2dd494d19e6302dff72b89"
+      resolved-ref: "58cb068db6519b6375d340c9fede4c88a016cea1"
       url: "https://github.com/HelloZeroNick/material_ui.git"
     source: git
     version: "1.9.0"
