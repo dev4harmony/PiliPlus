@@ -132,7 +132,8 @@ export default class EntryAbility extends FlutterAbility {
     // 交给 PlaybackStateStore.pending；Dart 首帧后 getPendingContinuation 取走，
     // 按既有接续恢复流程回到原视频页并续播。没有播放内容时不会写盘。
     appRestart.consumePendingPlaybackState(this.context);
-    // 看门狗：仅手机生效。前台轮询显存，超阈值时由 AppRestart 走保留窗口重启。
+    // 看门狗：手机 / 平板 / 2in1 生效。前台轮询显存，超阈值时由 AppRestart 重启
+    // （手机走保留窗口的 UIAbilityContext.restartApp，平板走 ApplicationContext.restartApp）。
     appRestartWatchdog.attach(this.context);
 
     // 快捷方式拉起（冷启动）

@@ -19,8 +19,9 @@ const TRIGGER_DELAY_MS: number = 800;
 /**
  * 应用看门狗：显存超过阈值时，走 [appRestart] 重启。
  *
- * 仅手机生效（[isAppRestartSupportedDevice]）：平板 / 2in1 上不轮询、不检测、
- * 不重启。
+ * 手机 / 平板 / 2in1 生效（[isAppRestartSupportedDevice]）；其余设备不轮询、
+ * 不检测、不重启。重启接口由 [appRestart] 按设备选择：手机保留窗口，平板 /
+ * 2in1 走 ApplicationContext.restartApp（会先退出再拉起）。
  *
  * 时序说明：
  * - 显存：前台每 2 秒异步查一次 hidebug.getGraphicsMemory（应用 GL + Graph 显存，
@@ -35,7 +36,7 @@ export class AppRestartWatchdog {
   private polling: boolean = false;
   private triggering: boolean = false;
 
-  /** EntryAbility.onCreate 调用；非手机设备直接忽略。 */
+  /** EntryAbility.onCreate 调用；不支持重启的设备直接忽略。 */
   attach(context: common.UIAbilityContext): void {
     if (!isAppRestartSupportedDevice()) {
       console.info(TAG, `watchdog disabled, deviceType=${deviceInfo.deviceType}`);

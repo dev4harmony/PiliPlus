@@ -9,8 +9,9 @@
 
 > 后台驻留超时重启已移除：进入后台再回到前台不再重载应用，仅保留显存超限重启。
 
-**仅手机生效**：平板 / 2in1 上不轮询显存、不重启（系统侧保留窗口的重启接口
-本身也只在 Phone 上可用）。
+**手机 / 平板 / 2in1 生效**：重启接口按设备选择——手机上用保留窗口的
+`UIAbilityContext.restartApp`，平板 / 2in1 上用 `ApplicationContext.restartApp`
+（会先退出再拉起，窗口不保留）。
 
 ## 2. 文件与职责
 
@@ -30,15 +31,17 @@
 | 接口 | 起始版本 | 行为 | 设备限制 |
 | --- | --- | --- | --- |
 | `UIAbilityContext.restartApp(want)` | API 22 | 重启当前 UIAbility 所在进程，保留应用窗口（刷新至初始状态），**不露出桌面** | 仅 Phone，其他设备返回 801 |
-| `ApplicationContext.restartApp(want)` | API 12 | 重启应用并拉起指定 UIAbility，不保留窗口，会看到桌面 | 无（本项目**不使用**） |
+| `ApplicationContext.restartApp(want)` | API 12 | 重启应用并拉起指定 UIAbility，不保留窗口，会看到桌面 | phone / tablet / 2in1 均支持 |
 
 实现策略：
 
-1. 设备门槛：`deviceInfo.deviceType === 'phone'` 才生效，平板 / 2in1 直接忽略；
-2. 只调 `UIAbilityContext.restartApp`（不露出桌面）。不用会露出桌面的
-   `ApplicationContext.restartApp` 兜底——非手机设备按需求根本不该重启；
+1. 设备门槛：`deviceInfo.deviceType` 为 `phone` / `tablet` / `2in1` 才生效，
+   其他设备（tv、wearable 等）直接忽略；
+2. 手机走 `UIAbilityContext.restartApp`（保留窗口，不露出桌面）；平板 / 2in1
+   没有保留窗口的重启能力，改走 `ApplicationContext.restartApp`，接受重启时
+   短暂露出桌面的差异；
 3. `16000065`（未获焦）时隔 800ms 重试，最多 3 次：从后台回前台或定时触发时，
-   焦点可能尚未落到窗口上；
+   焦点可能尚未落到窗口上——仅手机路径重试，平板路径不重试；
 4. 其他错误（频繁重启 16000064 等）记日志并中止，同时撤掉已落盘的快照。
 
 该接口不会触发 Ability 的 onDestroy，且 3 秒内重复调用会返回 16000064，
@@ -55,8 +58,9 @@ appRestartWatchdog（显存超阈值）
   -> playbackStateStore.refreshCurrent()        // 通道向 Dart 拉当前播放快照，1500ms 超时
   -> 有快照：putSync + await flush() 落盘
      无快照：清掉旧落盘
-  -> UIAbilityContext.restartApp(want)          // 保留窗口，不露出桌面
+  -> phone:  UIAbilityContext.restartApp(want)  // 保留窗口，不露出桌面
        └─ 16000065 未获焦 -> 800ms 后重试（最多 3 次）
+     平板/2in1: ApplicationContext.restartApp(want)  // 先退出再拉起
 
 新进程
   -> EntryAbility.onCreate
@@ -93,7 +97,8 @@ appRestartWatchdog（显存超阈值）
 
 ## 6. 边界与限制
 
-- 保留窗口的重启**仅手机可用**（API 22+），平板 / 2in1 上本功能整体不生效；
+- 保留窗口的重启**仅手机可用**（API 22+）；平板 / 2in1 只能用会露出桌面的
+  `ApplicationContext.restartApp`（API 12+），重启瞬间可见桌面；
 - 重启接口要求应用处于获焦状态，实际触发发生在应用处于前台且显存超阈值时；
 - 重启不触发 onDestroy：后台任务、播放器、网络连接等旧状态由系统随进程清理，
   不在应用层收尾；
