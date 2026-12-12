@@ -1195,7 +1195,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "58cb068db6519b6375d340c9fede4c88a016cea1"
+      resolved-ref: "68bc6eccefccbbf38c67ebb3e94db59a6d0205b2"
       url: "https://github.com/HelloZeroNick/material_ui.git"
     source: git
     version: "1.9.0"
