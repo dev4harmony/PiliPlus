@@ -1,305 +1,147 @@
-# PiliPlus HarmonyOS Branch
+<div align="center">
+  <img width="160" height="160" src="assets/images/logo/logo.png" alt="PiliPlus logo" />
+  <h1>PiliPlus for HarmonyOS / OpenHarmony</h1>
+  <p>HarmonyOS / OpenHarmony port of <strong>PiliPlus</strong>, a third-party Bilibili client built with Flutter</p>
 
-[中文](README.md) | English
+  <p>
+    <a href="README.md">简体中文</a> | <strong>English</strong>
+  </p>
 
-This branch is currently maintained by [dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev).
+  <p>
+    <a href="https://github.com/dev4harmony/PiliPlus/releases"><img src="https://img.shields.io/github/v/release/dev4harmony/PiliPlus?include_prereleases" alt="GitHub Release" /></a>
+    <a href="https://github.com/dev4harmony/PiliPlus/stargazers"><img src="https://img.shields.io/github/stars/dev4harmony/PiliPlus" alt="GitHub Stars" /></a>
+    <a href="https://github.com/dev4harmony/PiliPlus/releases"><img src="https://img.shields.io/github/downloads/dev4harmony/PiliPlus/total" alt="GitHub Downloads" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/dev4harmony/PiliPlus" alt="License" /></a>
+  </p>
 
-- QQ group: **1106472996**
+  <p>Maintained by <a href="https://github.com/orgs/dev4harmony/teams/flutter-dev">dev4harmony/flutter-dev</a> · QQ Group: <strong>1106472996</strong></p>
+</div>
 
-> [!WARNING]
-> This branch only ports PiliPlus to HarmonyOS.
+## Overview & Upstream Relationship
+
+The `ohos` branch of this repository (`dev4harmony/PiliPlus`) ports upstream [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) to HarmonyOS / OpenHarmony devices.
+
+| Repository | Role / Relationship |
+| --- | --- |
+| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus) (this repo, `ohos` branch) | **HarmonyOS port of PiliPlus**; bundle name `com.example.piliplus`, dedicated to HarmonyOS / OpenHarmony platform adaptation |
+| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **Product upstream**: provides core features, UI, and cross-platform implementation |
+
+> [!IMPORTANT]
+> This branch focuses exclusively on **porting PiliPlus to HarmonyOS** and syncing regularly with upstream:
 >
-> Almost all features unrelated to the HarmonyOS platform are implemented upstream.
+> - Almost all features, UI, and behaviors unrelated to the HarmonyOS platform are implemented upstream in [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). This branch generally does not add platform-independent features or alter upstream behavior.
+> - For **Android / iOS / Windows / Linux / macOS** builds, please visit [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus).
 
-## Issue reporting notes
+## Highlights
 
-- [Issue board](https://github.com/users/qinshah/projects/1)
+### HarmonyOS Platform Adaptation
 
-- Please check whether a similar issue already exists, and make sure the issue is specific to the HarmonyOS version.
+- **Multi-form-factor support**: Adapted for HarmonyOS phones, tablets, foldables, and 2-in-1 devices (`phone` / `tablet` / `2in1`), with dedicated handling for fold state, orientation, and cutout safe areas.
+- **App Cloning**: Uses bundle name `com.example.piliplus` and supports HarmonyOS app cloning (up to 5 instances).
+- **Native system integration**: Supports system Picture-in-Picture (PiP), cross-device continuation, home screen service widgets, background audio playback & offline caching, and deep links (`bilibili://`, `bilibili.com`, `b23.tv`).
+- **Hardware composition optimization**: Includes Flutter engine rendering patches so video and WebView platform views can enter RenderService hardware composition whenever possible (see [tool/patches/README.md](tool/patches/README.md)).
 
-- This branch synchronizes with upstream and generally does not add new features or change behavior.
+### Inherited Upstream PiliPlus Features
 
-## Build and run
+- **Full browsing & social features**: Recommendations, hot feeds, anime, live streams, courses, articles, and dynamics; rich-text & image comments, nested comment conversations and sorting, publishing/editing/reposting dynamics, private messages, polls, notes, batch management for favorites & watch later, plus incognito and guest modes.
+- **Playback & viewing experience**: Gesture controls for brightness/volume/seeking, long-press speed boost, thumbnail scrubbing previews, high-energy progress bar, hardware acceleration & super resolution, video/audio/decoder selection, SponsorBlock, anime intro/outro skipping, interactive videos, background audio playback, and DLNA casting.
+- **Danmaku, subtitles & live rooms**: Standard, advanced, member-colored, and merged danmaku; tap-to-hover danmaku actions (like/copy/report); subtitle sizing and AI original-audio translation; live danmaku, SuperChat, and Live Photo support.
+- **Accounts, caching & extras**: Multi-account switching, Cookie / SMS / Geetest login, offline caching & playback, GIF capture from videos, shopping post/comment blocking & blacklist filtering, and WebDAV settings backup/restore.
+
+For the full feature list, see upstream [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus).
+
+## Screenshots
+
+<div align="center">
+  <img src="assets/screenshots/510shots_so.png" width="31%" alt="PiliPlus mobile screenshot 1" />
+  <img src="assets/screenshots/174shots_so.png" width="31%" alt="PiliPlus mobile screenshot 2" />
+  <img src="assets/screenshots/850shots_so.png" width="31%" alt="PiliPlus mobile screenshot 3" />
+  <br />
+  <img src="assets/screenshots/main_screen.png" width="95%" alt="PiliPlus widescreen screenshot" />
+  <p><sub>Note: General UI previews; minor visual details on HarmonyOS may vary depending on device form factor and system adaptation.</sub></p>
+</div>
+
+## Download & Installation
+
+- **Prebuilt packages**: Download from [Releases](https://github.com/dev4harmony/PiliPlus/releases), or clone the repository and build locally.
+- **System requirements**: HarmonyOS **6.0.2 (API 22)** or later.
+- **Installation note**: GitHub Releases distribute unsigned packages (`PiliPlus_ohos_<tag>_unsigned.hap`). Sign the package yourself before installing, or build and install locally via DevEco Studio.
+- **Community**: QQ Group **1106472996**.
+
+## Issue Reporting
+
+Please route issues to the right repository before opening a new one:
+
+- **HarmonyOS-specific issues** (reproducible only on the HarmonyOS build, not on upstream Android/desktop builds):
+  1. Check the [Issue board](https://github.com/users/qinshah/projects/1) and search [existing dev4harmony/PiliPlus issues](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue) first to avoid duplicates.
+  2. Verify you are on the latest release and rule out network, account, or local configuration issues.
+  3. Submit using the bug report template and include your app version, HarmonyOS version, device model, and error logs when possible.
+- **Platform-independent bugs or feature requests**: Please report them upstream at [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues).
+
+## Build & Development
 
 > [!TIP]
-> The project's compile API level has been raised to 26.0.0. Please download the latest matching IDE and SDK from Huawei's official website to avoid build errors.
+> The compile target SDK has been updated to **API 26.0.0** (`targetSdkVersion: 26.0.0`). Please install the latest matching DevEco Studio and HarmonyOS SDK from Huawei's official developer portal to avoid build failures.
 
-- 1. Set up the HarmonyOS Flutter 3.47.7 environment; see [HarmonyOS Flutter oh-3.47.9-dev](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev).
+### 1. Set Up Environment
 
-- 1.5. Apply the HarmonyOS rendering patches (run once before the first build; idempotent):
+1. Install DevEco Studio and the HarmonyOS SDK (API 26.0.0).
+2. Set up the HarmonyOS Flutter **3.47.7** toolchain (Dart `>=3.13.0`); see [CPF-Flutter/flutter_flutter (`oh-3.47.9-dev`)](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev).
+
+### 2. Precache Artifacts & Apply Rendering Patches
+
+Run once before your first build (and again after `flutter upgrade`); the script is idempotent:
+
+```bash
+flutter precache --ohos
+
+# macOS / Linux / Git Bash
+bash tool/apply_patches.sh
+
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1
+```
+
+See [tool/patches/README.md](tool/patches/README.md) for technical details. The project can still compile without these patches, but video and WebView platform views will not enter hardware composition.
+
+### 3. Run & Build
+
+- **Option A: VS Code (Recommended)**  
+  Use the included VS Code launch configuration (F5) or run the `build_hap` task. [.vscode/tasks.json](.vscode/tasks.json) automatically chains `precache_ohos → apply_patches → build_env → build_hap` so required build environment variables are injected.
+- **Option B: Command Line**
 
   ```bash
-  bash tool/apply_patches.sh                                        # macOS / Linux / git-bash
-  powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1   # Windows
+  dart .vscode/build_env.dart
+  flutter pub get
+  flutter build hap --release --dart-define-from-file=.vscode/env.json
   ```
 
-  See [tool/patches/README.md](tool/patches/README.md) for the patch contents and rationale. The app can still compile without these patches; only the platform views for videos/web pages will be unable to enter hardware composition.
+### Troubleshooting
 
-- 2. Launch via the VS Code debug configuration or the `build_hap` task to ensure the required environment variables are written into the app.
+- If `flutter pub get` fails with **`Package not available (the pubspec for image_picker 1.1.2 from git has version 1.0.2).`**, see [this Juejin guide](https://juejin.cn/post/7602936997175132212).
 
-If you encounter an error like **Package not available (the pubspec for image_picker 1.1.2 from git has version 1.0.2).**, see [this Juejin article](https://juejin.cn/post/7602936997175132212).
+### Contributing
 
-### Contributions to the HarmonyOS port are welcome
+Pull requests improving HarmonyOS adaptation and fixes are very welcome! Before contributing, please read [AGENT.md](AGENT.md) for the architecture and HarmonyOS adaptation layer boundaries, core platform invariants, upstream sync workflow, and dependency rules.
 
-## Thanks
+## Disclaimer & License
 
-- [PiliPlus upstream](https://github.com/bggRGjQaUbCoE/PiliPlus)
-
-- Members of [dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev)
-
-- [ErBW_s](https://github.com/ErBWs), who adapted media_kit for HarmonyOS
-
-- All developers and contributors
-
-- ......
-
-# The following is the original upstream README
-
-<div align="center">
-    <img width="200" height="200" src="assets/images/logo/logo.png">
-</div>
-
-<div align="center">
-    <h1>PiliPlus</h1>
-<div align="center">
-
-[中文](README.md) | English
-
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus)
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus)
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total)
-</div>
-    <p>A third-party Bilibili client built with Flutter</p>
-
-<img src="assets/screenshots/510shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/174shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/850shots_so.png" width="32%" alt="home" />
-<br/>
-<img src="assets/screenshots/main_screen.png" width="96%" alt="home" />
-<br/>
-</div>
-
-<br/>
-
-## Supported platforms
-
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
-
-## refactor
-
-- [ ] gRPC [wip]
-- [x] User interface
-- [x] Others
-
-## feat
-
-- [x] Edit dynamics
-- [x] DLNA casting
-- [x] Offline caching/playback
-- [x] Tap danmaku on mobile to hover, like, copy, or report by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Audio playback
-- [x] Skip anime openings/endings
-- [x] Android `loudnorm` adaptation by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Geetest and SMS login on Windows/Mac by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Capture animated GIFs from videos by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] AI original audio translation
-- [x] SuperChat
-- [x] Watch classroom videos
-- [x] Create polls
-- [x] Rich-text editing, emoji display, and @ mentions in dynamics/comments
-- [x] Modify message settings
-- [x] Modify chat settings
-- [x] Show collapsed messages
-- [x] View user image/text posts
-- [x] Dynamic topics
-- [x] Live partitions
-- [x] Share videos/anime/dynamics/articles/live rooms to messages
-- [x] Create/edit/delete following groups
-- [x] Remove fans
-- [x] Send emoji in live danmaku
-- [x] Sort favorite folders
-- [x] Watch later categories: ~~`Unwatched`~~ / `Partially watched` / ~~`Watched`~~
-- [x] WebDAV settings backup/restore
-- [x] Save comments/dynamics
-- [x] Advanced danmaku by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Cancel/pin comments
-- [x] Take notes
-- [x] Multi-account support by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Block shopping dynamics/comments
-- [x] Interactive videos
-- [x] Anti-fraud warnings for comments/dynamics
-- [x] High-energy progress bar
-- [x] Swipe to preview video thumbnails
-- [x] Live Photo
-- [x] Copy/move/sort favorite folders and watch later videos
-- [x] Super resolution
-- [x] Merge danmaku
-- [x] Member-colored danmaku
-- [x] Play all/continue/reverse playback
-- [x] Cookie login
-- [x] Show video segment information
-- [x] Adjust subtitle size
-- [x] Adjust fullscreen danmaku size
-- [x] Multi-select delete for favorites/watch later
-- [x] Search user dynamics
-- [x] Live danmaku
-- [x] Edit avatar/username/bio/gender/birthday
-- [x] Create/edit/delete favorite folders
-- [x] View conversations in nested comments
-- [x] Locate the comment tapped in nested comments
-- [x] Sort nested comments by popularity/time
-- [x] Downvote comments
-- [x] Send images in private messages
-- [x] Coin animation
-- [x] Follow/unfollow anime and update follow status
-- [x] Subscribe/unsubscribe collections
-- [x] SponsorBlock
-- [x] Show the full video collection
-- [x] Triple-action animation
-- [x] Anime triple action
-- [x] Comments with images
-- [x] Video tags
-- [x] Filtered search
-- [x] Repost dynamics
-- [x] Collection images
-- [x] Delete/pin/recall private messages
-- [x] Report users/comments/videos/dynamics
-- [x] Delete/publish/pin text/image dynamics
-- [x] Others
-
-## opt
-
-- [x] Article UI
-- [x] Private message UI
-- [x] Favorites panel
-- [x] PiP
-- [x] Video covers
-- [x] Reply UI
-- [x] System notifications
-- [x] Comment display
-- [x] Brightness adjustment
-- [x] Video playback
-- [x] Video staff
-- [x] Prevent the bottom sheet from covering fullscreen videos
-- [x] Others
-
-## fix
-
-- [x] Like/coin/favorite individual anime episodes
-- [x] Bugs
-
-<br/>
-
-## Features
-
-- [x] Recommended video list (app)
-- [x] Hottest video list
-- [x] Popular live streams
-- [x] Anime list
-- [x] Block videos from blacklisted users
-- [x] Incognito mode (playback treated as logged out)
-- [x] Guest mode (recommendations treated as logged out)
-
-- [x] User-related
-  - [x] View fans, following, and blocked users
-  - [x] View user profiles
-  - [x] Follow/unfollow users
-  - [x] Offline cache
-  - [x] Watch later
-  - [x] Watch history
-  - [x] My favorites
-  - [x] In-site private messages
-- [x] Dynamics-related
-  - [x] View all, submissions, and anime categories
-  - [x] View dynamic comments
-  - [x] Reply to dynamic comments
-
-- [x] Video playback-related
-  - [x] Double-tap to seek forward/backward
-  - [x] Double-tap to play/pause
-  - [x] Vertically adjust brightness/volume
-  - [x] Swipe up to enter fullscreen, swipe down to exit
-  - [x] Horizontal gestures to seek forward/backward
-  - [x] Fullscreen orientation settings
-  - [x] Speed selection/long-press for 2x speed
-  - [x] Hardware acceleration (device-dependent)
-  - [x] Video quality selection (HD quality is locked)
-  - [x] Audio quality selection (video-dependent)
-  - [x] Decoder format selection (video-dependent)
-  - [x] Danmaku
-  - [x] Subtitles
-  - [x] Resume playback
-  - [x] Video aspect: fit height/fit width/fill/contain, etc.
-- [x] Search-related
-  - [x] Hot searches
-  - [x] Search history
-  - [x] Default search terms
-  - [x] Video, anime, live room, and user search
-  - [x] Video search sorting and duration filtering
-- [x] Video detail page-related
-  - [x] Episode (multi-part) switching
-  - [x] Like, coin, favorite/unfavorite
-  - [x] Related videos
-  - [x] Comment user identity badges
-  - [x] Comment (sorted) viewing and second-level comment viewing
-  - [x] Reply to main and second-level comments
-  - [x] Like comments
-  - [x] View and save note images in comments
-
-- [x] Settings-related
-  - [x] Presets for video quality, audio quality, and decoder
-  - [x] Image quality settings
-  - [x] Theme mode: light/dark/follow system
-  - [x] Haptic feedback (optional)
-  - [x] High frame rate
-  - [x] Auto fullscreen
-  - [x] Landscape adaptation
-- [ ] And more
-
-<br/>
-
-## Download
-
-Download a build from Releases on the right, or clone the repository and build it locally.
-
-<br/>
-
-## Disclaimer
-
-PiliPlus is a personal project developed for interest and intended only for learning and testing. Please delete it within 24 hours of downloading.
-All APIs used were collected from official websites; this project does not provide any cracked content.
-Credit to the original author: [guozhigq/pilipala](https://github.com/guozhigq/pilipala).
-Credit to the upstream author: [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX).
-This repository makes more aggressive modifications. Thank you to the original authors for their open-source spirit.
-
-Thank you for using PiliPlus.
-
-<br/>
+- This project is developed for personal learning and testing purposes only. Please delete it within 24 hours of downloading.
+- All APIs used are collected from publicly available sources; this project does not provide any cracked or infringing content. Please contact us for removal if any infringement exists.
+- Licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
 
 ## Acknowledgements
 
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
-- [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
-- [media-kit](https://github.com/media-kit/media-kit)
-- [dio](https://pub.dev/packages/dio)
-- And others
-
-<br/>
-<br/>
-<br/>
+- **Upstream projects**: [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus), [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX), [guozhigq/pilipala](https://github.com/guozhigq/pilipala)
+- **HarmonyOS port & community**: Members of [dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev), [ErBW_s](https://github.com/ErBWs) (media_kit HarmonyOS adaptation), and all developers and contributors
+- **Core open-source libraries & references**: [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect), [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer), [media-kit](https://github.com/media-kit/media-kit), [dio](https://pub.dev/packages/dio), and others
 
 ## Star History
 
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
- </picture>
+<a href="https://www.star-history.com/?repos=dev4harmony%2FPiliPlus&type=date&legend=bottom-right">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&legend=top-left" />
+  </picture>
 </a>

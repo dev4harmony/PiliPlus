@@ -1,305 +1,147 @@
-# PiliPlus 鸿蒙版分支
+<div align="center">
+  <img width="160" height="160" src="assets/images/logo/logo.png" alt="PiliPlus logo" />
+  <h1>PiliPlus 鸿蒙版 (HarmonyOS / OpenHarmony)</h1>
+  <p>基于 Flutter 开发的第三方哔哩哔哩客户端 <strong>PiliPlus</strong> 的 HarmonyOS / OpenHarmony 移植版</p>
 
-中文 | [English](README.en.md)
+  <p>
+    <strong>简体中文</strong> | <a href="README.en.md">English</a>
+  </p>
 
-此分支目前主要由[dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev)维护
+  <p>
+    <a href="https://github.com/dev4harmony/PiliPlus/releases"><img src="https://img.shields.io/github/v/release/dev4harmony/PiliPlus?include_prereleases" alt="GitHub Release" /></a>
+    <a href="https://github.com/dev4harmony/PiliPlus/stargazers"><img src="https://img.shields.io/github/stars/dev4harmony/PiliPlus" alt="GitHub Stars" /></a>
+    <a href="https://github.com/dev4harmony/PiliPlus/releases"><img src="https://img.shields.io/github/downloads/dev4harmony/PiliPlus/total" alt="GitHub Downloads" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/dev4harmony/PiliPlus" alt="License" /></a>
+  </p>
 
-- QQ 交流群：**1106472996**
+  <p>由 <a href="https://github.com/orgs/dev4harmony/teams/flutter-dev">dev4harmony/flutter-dev</a> 维护 · QQ 交流群：<strong>1106472996</strong></p>
+</div>
 
-> [!WARNING]
-> 此分支只是将PiliPlus适配到鸿蒙
+## 项目定位与上游关系
+
+本仓库（`dev4harmony/PiliPlus`）的 `ohos` 分支基于上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 进行 HarmonyOS / OpenHarmony 平台适配，提供适用于鸿蒙生态的 PiliPlus 客户端。
+
+| 项目 | 角色 / 关系 |
+| --- | --- |
+| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus)（本仓库 `ohos` 分支） | **PiliPlus 鸿蒙移植版**；包名 `com.example.piliplus`，负责 HarmonyOS / OpenHarmony 平台适配 |
+| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **产品上游**：提供应用功能、界面设计与跨平台核心实现 |
+
+> [!IMPORTANT]
+> 本分支只专注于**将 PiliPlus 适配到 HarmonyOS** 并定期同步上游更新：
 >
-> 几乎所有与鸿蒙平台无关的功能都是上游实现的
+> - 几乎所有与鸿蒙平台无关的功能、交互行为与界面设计均由上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 实现，本分支一般不新增非平台相关的产品功能或改变上游特性。
+> - 如需 **Android / iOS / Windows / Linux / macOS** 版本，请前往上游仓库 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)。
 
-## 提issue注意事项：
+## 特性概览
 
-- [issues看板](https://github.com/users/qinshah/projects/1)
+### 鸿蒙平台适配
 
-- 请查看是否已存在类似issue并确保属于鸿蒙版特有问题
+- **多设备形态支持**：适配 HarmonyOS 手机、平板、折叠屏与 2in1 设备（`phone` / `tablet` / `2in1`），针对折叠状态、屏幕方向与挖孔安全区做了专门处理。
+- **应用分身支持**：包名 `com.example.piliplus`，支持 HarmonyOS 应用分身（最多 5 个实例）。
+- **原生系统能力**：支持系统画中画、跨设备接续、桌面服务卡片、后台音频播放与离线缓存、以及 `bilibili://` / `bilibili.com` / `b23.tv` 深度链接唤起。
+- **硬件合成优化**：配套 Flutter 引擎渲染补丁，使视频与网页平台视图尽可能走 RenderService 硬件合成（原理见 [tool/patches/README.md](tool/patches/README.md)）。
 
-- 分支需要同步上游，一般不增加新功能或改变特性
+### 继承自 PiliPlus 上游的核心特性
 
-## 编译运行
+- **全场景内容与互动**：支持推荐、热门、番剧、直播、课堂、专栏与动态浏览；支持富文本与带图评论、楼中楼对话定位与排序、动态发布/编辑/转发、站内私信、投票、笔记、收藏夹与稍后再看多选管理，以及无痕模式与游客模式。
+- **播放与观影体验**：支持手势调节亮度/音量/进度、长按倍速、滑动缩略图预览、高能进度条、硬件加速与超分辨率、音画质与解码格式选择、SponsorBlock 空降助手、自动跳过番剧片头片尾、互动视频、后台听视频与 DLNA 投屏。
+- **弹幕、字幕与直播**：支持普通/高级/会员彩色/合并弹幕、移动端点击弹幕悬停互动（点赞/复制/举报）、字幕调节与 AI 原声翻译、直播弹幕与 SuperChat、Live Photo 查看。
+- **账号、缓存与扩展能力**：支持多账号切换、Cookie / 短信 / 极验登录、离线缓存与播放、视频截取动图、屏蔽带货动态/评论与黑名单过滤，以及 WebDAV 备份/恢复设置。
+
+完整的产品功能列表请查阅上游仓库 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)。
+
+## 界面预览
+
+<div align="center">
+  <img src="assets/screenshots/510shots_so.png" width="31%" alt="PiliPlus mobile screenshot 1" />
+  <img src="assets/screenshots/174shots_so.png" width="31%" alt="PiliPlus mobile screenshot 2" />
+  <img src="assets/screenshots/850shots_so.png" width="31%" alt="PiliPlus mobile screenshot 3" />
+  <br />
+  <img src="assets/screenshots/main_screen.png" width="95%" alt="PiliPlus widescreen screenshot" />
+  <p><sub>注：以上为通用界面预览图，部分细节在 HarmonyOS 上可能因设备形态与系统适配略有差异。</sub></p>
+</div>
+
+## 下载与安装
+
+- **获取安装包**：前往本仓库的 [Releases](https://github.com/dev4harmony/PiliPlus/releases) 下载，或克隆本仓库在本地编译。
+- **系统要求**：最低兼容 HarmonyOS **6.0.2（API 22）** 及以上版本。
+- **安装说明**：GitHub Releases 提供的为未签名安装包（`PiliPlus_ohos_<tag>_unsigned.hap`），需自行签名后安装，或通过 DevEco Studio 在本地编译安装。
+- **社区交流**：QQ 群 **1106472996**。
+
+## 提 Issue 注意事项
+
+在提交 Issue 前，请先按问题归属分流：
+
+- **鸿蒙版特有问题**（仅在 HarmonyOS 版本复现，上游 Android 等版本无此问题）：
+  1. 先查看 [Issues 看板](https://github.com/users/qinshah/projects/1) 并搜索 [dev4harmony/PiliPlus 历史 Issue](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue)，确认没有重复反馈。
+  2. 确认已更新至最新版本，并排除网络、账号或个人设置问题。
+  3. 通过本仓库的 Bug 反馈模板提交，尽量附上版本号、系统版本、设备型号及错误日志。
+- **与鸿蒙平台无关的问题或新功能建议**：请前往产品上游 [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues) 反馈。
+
+## 本地编译与参与开发
 
 > [!TIP]
-> 当前项目编译API已经提升到了26.0.0，请在华为官网下载最新的配套IDE和SDK使用，防止编译异常
+> 当前项目编译目标已提升至 **API 26.0.0**（`targetSdkVersion: 26.0.0`），请前往华为开发者官网下载最新配套的 DevEco Studio 与 HarmonyOS SDK，避免编译异常。
 
-- 1、配置鸿蒙flutter3.47.7环境，参考[鸿蒙flutter3.47.9-dev](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev)
+### 1. 配置环境
 
-- 1.5、打上鸿蒙渲染相关补丁（首次构建前执行一次，幂等）：
+1. 安装配套的 DevEco Studio 与 HarmonyOS SDK（API 26.0.0）。
+2. 配置鸿蒙 Flutter **3.47.7** 环境（Dart `>=3.13.0`），参考 [CPF-Flutter/flutter_flutter (`oh-3.47.9-dev`)](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev)。
+
+### 2. 预拉取产物并应用鸿蒙渲染补丁
+
+首次构建前（或执行 `flutter upgrade` 后）执行一次即可，脚本幂等：
+
+```bash
+flutter precache --ohos
+
+# macOS / Linux / Git Bash
+bash tool/apply_patches.sh
+
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1
+```
+
+补丁内容与原理详见 [tool/patches/README.md](tool/patches/README.md)。不应用该补丁也能编译通过，仅视频/网页的平台视图无法进入硬件合成。
+
+### 3. 运行与打包
+
+- **方式一：VS Code（推荐）**  
+  直接使用仓库内的 VS Code 启动配置（F5）或运行 `build_hap` 任务（[.vscode/tasks.json](.vscode/tasks.json) 已串联 `precache_ohos → apply_patches → build_env → build_hap`，会自动写入应用所需环境变量）。
+- **方式二：命令行构建**
 
   ```bash
-  bash tool/apply_patches.sh                                        # macOS / Linux / git-bash
-  powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1   # Windows
+  dart .vscode/build_env.dart
+  flutter pub get
+  flutter build hap --release --dart-define-from-file=.vscode/env.json
   ```
 
-  补丁内容与原理见 [tool/patches/README.md](tool/patches/README.md)。不打也能编译通过，只是视频/网页的平台视图无法进入硬件合成。
+### 常见问题
 
-- 2、通过vscode运行启动配置或是build_hap任务以确保应用内所需环境变量正确写入
+- 若 `flutter pub get` 遇到类似 **`Package not available (the pubspec for image_picker 1.1.2 from git has version 1.0.2).`** 的报错，可参考[这篇掘金排查文章](https://juejin.cn/post/7602936997175132212)。
 
-若遇到类似 **Package not available (the pubspec for image_picker 1.1.2 from git has version 1.0.2).** 这样的报错，可参考[这篇掘金](https://juejin.cn/post/7602936997175132212)
+### 贡献说明
 
-### 欢迎参与开发适配，让鸿蒙PiliPlus更完善
+欢迎提交 PR 参与鸿蒙平台适配与问题修复！关于本仓库的架构与鸿蒙适配层边界、核心底座不变式、上游同步流程及依赖规则，请先阅读 [AGENT.md](AGENT.md)。
 
-## 感谢
+## 免责声明与许可证
 
-- PiliPlus[上游](https://github.com/bggRGjQaUbCoE/PiliPlus)
-
-- [dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev)成员
-
-- media_kit适配者[ErBW_s](https://github.com/ErBWs)
-
-- 所有开发者和贡献者
-
-- ......
-
-# 以下是原上游项目README
-
-<div align="center">
-    <img width="200" height="200" src="assets/images/logo/logo.png">
-</div>
-
-<div align="center">
-    <h1>PiliPlus</h1>
-<div align="center">
-
-中文 | [English](README.en.md)
-
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus) 
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus) 
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total) 
-</div>
-    <p>使用Flutter开发的BiliBili第三方客户端</p>
-    
-<img src="assets/screenshots/510shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/174shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/850shots_so.png" width="32%" alt="home" />
-<br/>
-<img src="assets/screenshots/main_screen.png" width="96%" alt="home" />
-<br/>
-</div>
-
-<br/>
-
-## 适配平台
-
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
-
-## refactor
-
-- [ ] gRPC [wip]
-- [x] 用户界面
-- [x] 其他
-
-## feat
-
-- [x] 编辑动态
-- [x] DLNA 投屏
-- [x] 离线缓存/播放
-- [x] 移动端支持点击弹幕悬停，点赞、复制、举报 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 播放音频
-- [x] 跳过番剧片头/片尾
-- [x] 安卓端 `loudnorm` 适配 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Win/Mac 支持极验、短信登录 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 视频截取动图 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] AI 原声翻译
-- [x] SuperChat
-- [x] 播放课堂视频
-- [x] 发起投票
-- [x] 发布动态/评论支持`富文本编辑`/`表情显示`/`@用户`
-- [x] 修改消息设置
-- [x] 修改聊天设置
-- [x] 展示折叠消息
-- [x] 查看用户图文
-- [x] 动态话题
-- [x] 直播分区
-- [x] 分享`视频`/`番剧`/`动态`/`专栏`/`直播`至消息
-- [x] 创建/修改/删除关注分组
-- [x] 移除粉丝
-- [x] 直播弹幕发送表情
-- [x] 收藏夹排序
-- [x] 稍后再看 ~~`未看`~~ / `未看完` / ~~`已看完`~~ 分类
-- [x] WebDAV 备份/恢复设置
-- [x] 保存评论/动态
-- [x] 高级弹幕 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 取消/置顶评论
-- [x] 记笔记
-- [x] 多账号支持 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 屏蔽带货动态/评论
-- [x] 互动视频
-- [x] 发评/动态反诈
-- [x] 高能进度条
-- [x] 滑动跳转预览视频缩略图
-- [x] Live Photo
-- [x] 复制/移动/排序收藏夹/稍后再看视频
-- [x] 超分辨率
-- [x] 合并弹幕
-- [x] 会员彩色弹幕
-- [x] 播放全部/继续播放/倒序播放
-- [x] Cookie 登录
-- [x] 显示视频分段信息
-- [x] 调节字幕大小
-- [x] 调节全屏弹幕大小
-- [x] 收藏夹/稍后再看多选删除
-- [x] 搜索用户动态
-- [x] 直播弹幕
-- [x] 修改头像/用户名/签名/性别/生日
-- [x] 创建/编辑/删除收藏夹
-- [x] 评论楼中楼查看对话
-- [x] 评论楼中楼定位点击查看的评论
-- [x] 评论楼中楼按热度/时间排序
-- [x] 评论点踩
-- [x] 私信发图
-- [x] 投币动画
-- [x] 取消/追番，更新追番状态
-- [x] 取消/订阅合集
-- [x] SponsorBlock
-- [x] 显示视频完整合集
-- [x] 三连动画
-- [x] 番剧三连
-- [x] 带图评论
-- [x] 视频 TAG
-- [x] 筛选搜索
-- [x] 转发动态
-- [x] 合集图片
-- [x] 删除/置顶/撤回私信
-- [x] 举报用户/评论/视频/动态
-- [x] 删除/发布/置顶文本/图片动态
-- [x] 其他
-
-## opt
-
-- [x] 专栏界面
-- [x] 私信界面
-- [x] 收藏面板
-- [x] PIP
-- [x] 视频封面
-- [x] 回复界面
-- [x] 系统通知
-- [x] 评论显示
-- [x] 亮度调节
-- [x] 视频播放
-- [x] 视频 staff
-- [x] 防止 bottomsheet 遮挡全屏视频
-- [x] 其他
-
-## fix
-
-- [x] 番剧分集点赞/投币/收藏
-- [x] bugs
-
-<br/>
-
-## 功能
-
-- [x] 推荐视频列表(app 端)
-- [x] 最热视频列表
-- [x] 热门直播
-- [x] 番剧列表
-- [x] 屏蔽黑名单内用户视频
-- [x] 无痕模式（播放视为未登录）
-- [x] 游客模式（推荐视为未登录）
-
-- [x] 用户相关
-  - [x] 粉丝、关注用户、拉黑用户查看
-  - [x] 用户主页查看
-  - [x] 关注/取关用户
-  - [x] 离线缓存
-  - [x] 稍后再看
-  - [x] 观看记录
-  - [x] 我的收藏
-  - [x] 站内私信
-- [x] 动态相关
-  - [x] 全部、投稿、番剧分类查看
-  - [x] 动态评论查看
-  - [x] 动态评论回复功能
-
-- [x] 视频播放相关
-  - [x] 双击快进/快退
-  - [x] 双击播放/暂停
-  - [x] 垂直方向调节亮度/音量
-  - [x] 垂直方向上滑全屏、下滑退出全屏
-  - [x] 水平方向手势快进/快退
-  - [x] 全屏方向设置
-  - [x] 倍速选择/长按 2 倍速
-  - [x] 硬件加速（视机型而定）
-  - [x] 画质选择（高清画质未解锁）
-  - [x] 音质选择（视视频而定）
-  - [x] 解码格式选择（视视频而定）
-  - [x] 弹幕
-  - [x] 字幕
-  - [x] 记忆播放
-  - [x] 视频比例：高度/宽度适应、填充、包含等
-- [x] 搜索相关
-  - [x] 热搜
-  - [x] 搜索历史
-  - [x] 默认搜索词
-  - [x] 投稿、番剧、直播间、用户搜索
-  - [x] 视频搜索排序、按时长筛选
-- [x] 视频详情页相关
-  - [x] 视频选集(分 p)切换
-  - [x] 点赞、投币、收藏/取消收藏
-  - [x] 相关视频查看
-  - [x] 评论用户身份标识
-  - [x] 评论(排序)查看、二楼评论查看
-  - [x] 主楼、二楼评论回复功能
-  - [x] 评论点赞
-  - [x] 评论笔记图片查看、保存
-
-- [x] 设置相关
-  - [x] 画质、音质、解码方式预设
-  - [x] 图片质量设定
-  - [x] 主题模式：亮色/暗色/跟随系统
-  - [x] 震动反馈(可选)
-  - [x] 高帧率
-  - [x] 自动全屏
-  - [x] 横屏适配
-- [ ] 等等
-
-<br/>
-
-## 下载
-
-可以通过右侧 release 进行下载或拉取代码到本地进行编译
-
-<br/>
-
-## 声明
-
-此项目（PiliPlus）是个人为了兴趣而开发，仅用于学习和测试，请于下载后24小时内删除。
-所用API皆从官方网站收集，不提供任何破解内容。
-在此致敬原作者：[guozhigq/pilipala](https://github.com/guozhigq/pilipala)
-在此致敬上游作者：[orz12/PiliPalaX](https://github.com/orz12/PiliPalaX)
-本仓库做了更激进的修改，感谢原作者的开源精神。
-
-感谢使用
-
-<br/>
+- 本项目仅用于个人学习与技术测试，请于下载后 24 小时内删除。
+- 项目所用接口均收集自公开途径，不提供任何破解或侵权内容；如有侵权请联系删除。
+- 本项目遵循 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 开源协议。
 
 ## 致谢
 
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
-- [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
-- [media-kit](https://github.com/media-kit/media-kit)
-- [dio](https://pub.dev/packages/dio)
-- 等等
-
-<br/>
-<br/>
-<br/>
+- **上游项目**：[bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)、[orz12/PiliPalaX](https://github.com/orz12/PiliPalaX)、[guozhigq/pilipala](https://github.com/guozhigq/pilipala)
+- **鸿蒙适配与社区**：[dev4harmony/flutter-dev](https://github.com/orgs/dev4harmony/teams/flutter-dev) 成员、media_kit 鸿蒙适配者 [ErBW_s](https://github.com/ErBWs) 以及所有开发者和贡献者
+- **核心开源依赖与参考**：[bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)、[flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)、[media-kit](https://github.com/media-kit/media-kit)、[dio](https://pub.dev/packages/dio) 等
 
 ## Star History
 
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
- </picture>
+<a href="https://www.star-history.com/?repos=dev4harmony%2FPiliPlus&type=date&legend=bottom-right">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=dev4harmony/PiliPlus&type=date&legend=top-left" />
+  </picture>
 </a>
