@@ -1,8 +1,7 @@
 diff --git a/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos/FlutterPage.ets b/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos/FlutterPage.ets
-index d9bc9d2999b..8ae5ec6393f 100644
 --- a/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos/FlutterPage.ets
 +++ b/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/embedding/ohos/FlutterPage.ets
-@@ -29,8 +29,13 @@ struct FlutterSurface {
+@@ -32,8 +32,13 @@ struct FlutterSurface {
    @Prop xComponentRenderFit: RenderFit = RenderFit.RESIZE_FILL;
    @Prop firstFrameDisplayed: boolean = false;
    @Prop xComponentColor: Color = Color.Black
@@ -17,8 +16,8 @@ index d9bc9d2999b..8ae5ec6393f 100644
 +  @StorageLink('hcpp_pv_count') pvCount: number = 0;
    @Prop defaultFocusOnTouch: boolean = false;
  
-   private surfaceLifecycleToken: number = 0;
-@@ -78,9 +83,14 @@ struct FlutterSurface {
+   onHostMounted: () => number = () => 0;
+@@ -100,9 +105,14 @@ struct FlutterSurface {
          this.flutterView = null;
        })
        .renderFit(this.xComponentRenderFit)
@@ -36,21 +35,20 @@ index d9bc9d2999b..8ae5ec6393f 100644
        .expandSafeArea(this.safeAreaTypes, this.safeAreaEdges)
        .onAreaChange((oldValue: Area, newValue: Area) => {
          // Only handle when Y position changes (window decoration state changed)
-@@ -269,7 +279,6 @@ export struct FlutterPage {
+@@ -300,7 +310,6 @@ export struct FlutterPage {
        xComponentRenderFit: this.xComponentRenderFit,
        firstFrameDisplayed: this.firstFrameDisplayed,
        xComponentColor: this.xComponentColor,
 -      forceTransparentBackground: this.hybridCompositionEnabled,
-       defaultFocusOnTouch: this.defaultFocusOnTouch
-     })
-   }
+       defaultFocusOnTouch: this.defaultFocusOnTouch,
+       onHostMounted: () => this.imagePinBinder.onMounted(
+         this.viewId, () => this.getUIContext(),
 diff --git a/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/plugin/platform/PlatformViewsControllerHybrid.ets b/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/plugin/platform/PlatformViewsControllerHybrid.ets
-index c12c8a1d299..3488767abc2 100644
 --- a/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/plugin/platform/PlatformViewsControllerHybrid.ets
 +++ b/engine/src/flutter/shell/platform/ohos/flutter_embedding/flutter/src/main/ets/plugin/platform/PlatformViewsControllerHybrid.ets
-@@ -310,6 +310,11 @@ export interface OverlayRect {
- // FlutterPage 按 viewId 取自己的部分，避免固定 key 的跨引擎覆盖。
- const OVERLAY_RECT_MAP_KEY: string = 'hcpp_overlay_rects_map';
+@@ -316,6 +316,11 @@ export interface OverlayRect {
+ // FlutterPage reads its own entry by view id and renders conditionally on it.
+ const OVERLAY_ON_TREE_MAP_KEY: string = 'hcpp_overlay_on_tree_map';
  
 +// [主 surface 让位 HWC] 当前"可见"的 HCPP 平台视图数，供 FlutterPage 决定主 surface
 +// 的背景色（有 PV → 透明让出 HWC 名额；无 PV → 不透明黑自己拿 HWC）。
@@ -60,7 +58,7 @@ index c12c8a1d299..3488767abc2 100644
  // 单个 PointerData 字段，对照 native HandleTouchEvent 的 PointerData 构造
  interface TouchDataItem {
    change: number;
-@@ -360,6 +365,12 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
+@@ -366,6 +371,12 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
    private orphanedTouchViews: Set<number> = new Set();
    // 本帧已收到的 overlay rect，onDisplayOverlayHybrid 逐条 push，onEndFrameHybrid flush 到 AppStorage。
    private pendingOverlayRects: OverlayRect[] = [];
@@ -73,7 +71,7 @@ index c12c8a1d299..3488767abc2 100644
    /**
     * 本帧引擎合成序（onDisplayPlatformViewHybrid 按引擎 composition_order 逐个
     * 调用，此处按到达顺序记录）。ArkUI 侧 wrapper DVModel 是创建时一次性 push 的，
-@@ -747,6 +758,9 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
+@@ -766,6 +777,9 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
        this.frameDisplayOrder[this.frameDisplayOrder.length - 1] !== viewId) {
        this.frameDisplayOrder.push(viewId);
      }
@@ -83,7 +81,7 @@ index c12c8a1d299..3488767abc2 100644
      // C++ OnDisplayPlatformView2 前四个参数(x/y/width/height)是 physical pixels(px)，
      // ArkUI layout 用 vp，需 px2vp 转换。
      const leftVp = px2vp(x);
-@@ -1604,6 +1618,8 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
+@@ -1644,6 +1658,8 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
      //     Map<viewKey, rects> 读-改-写：多引擎各自只更新自己的 slice，
      //     FlutterPage 按 viewId 取自己的部分。每帧替换整个 Map（新实例），
      //     保证 @StorageLink 引用变化触发 ForEach 重新求值（首页/无遮挡帧写空数组）。
@@ -92,7 +90,7 @@ index c12c8a1d299..3488767abc2 100644
      this.applyCompositionOrder();
      const viewKey = this.flutterView?.getId();
      if (viewKey == undefined) {
-@@ -1626,6 +1642,29 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
+@@ -1666,6 +1682,29 @@ export default class PlatformViewsControllerHybrid implements HybridCompositionH
      this.pendingOverlayRects = [];
    }
  
