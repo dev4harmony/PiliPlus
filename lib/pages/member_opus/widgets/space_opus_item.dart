@@ -1,8 +1,6 @@
-import 'package:PiliPlus/common/widgets/cached_layout_builder.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
-import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models_new/space/space_opus/item.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -33,13 +31,12 @@ class SpaceOpusItem extends StatelessWidget {
             if (hasPic)
               Stack(
                 children: [
-                  CachedLayoutBuilder(
-                    builder: (context, constraints) => NetworkImgLayer(
-                      width: constraints.maxWidth,
-                      height: constraints.maxWidth * item.cover!.ratio,
-                      src: item.cover!.url,
-                      type: ImageType.emote,
+                  AspectRatio(
+                    aspectRatio: item.cover!.ratio,
+                    child: NetworkImgLayer.adaptive(
                       quality: 60,
+                      src: item.cover!.url,
+                      borderRadius: const .vertical(top: .circular(6)),
                       alignment: item.cover!.ratio >= Style.imgMaxRatio
                           ? .topCenter
                           : .center,

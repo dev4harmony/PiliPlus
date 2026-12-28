@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/dyn.dart';
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -37,13 +38,16 @@ class MainController extends GetxController
   RxBool? showBottomBar;
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
-  bool _useBottomNav = false;
-  bool get useBottomNav => _useBottomNav;
-  set useBottomNav(bool value) {
-    if (_useBottomNav == value) return;
-    _useBottomNav = value;
-    _syncNativeTopBarActive();
+  bool _isPortrait = true;
+  bool get isPortrait => _isPortrait;
+  set isPortrait(bool value) {
+    if (_isPortrait == value) return;
+    _isPortrait = value;
+    syncNativeTopBarActive();
   }
+
+  bool get useBottomNav =>
+      !useSideBar && (_isPortrait || (OS.isHarmony && Pref.hdsLandscapeNavBar));
 
   late dynamic controller;
   final RxInt selectedIndex = 0.obs;
@@ -94,8 +98,8 @@ class MainController extends GetxController
   final RxBool nativeTopBarActive = false.obs;
 
   /// useNativeTopBar / useBottomNav 任一变化后重算顶栏是否生效
-  void _syncNativeTopBarActive() {
-    nativeTopBarActive.value = useNativeTopBar.value && _useBottomNav;
+  void syncNativeTopBarActive() {
+    nativeTopBarActive.value = useNativeTopBar.value && useBottomNav;
   }
 
   final floatingNavBar = Pref.floatingNavBar;
@@ -214,7 +218,7 @@ class MainController extends GetxController
     if (decided != null) {
       useNativeTabs.value = decided.tabs;
       useNativeTopBar.value = decided.topBar;
-      _syncNativeTopBarActive();
+      syncNativeTopBarActive();
     }
     // 顶栏内容依赖首页控制器，放在能力裁决之后
     if (useNativeTopBar.value && hasHome) {
@@ -407,7 +411,10 @@ class MainController extends GetxController
     } else {
       Get.to(
         const Material(
-          child: MinePage(showBackBtn: true),
+          child: ViewSafeArea.horizontal(
+            top: true,
+            child: MinePage(showBackBtn: true),
+          ),
         ),
       );
     }

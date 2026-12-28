@@ -1,8 +1,6 @@
-import 'dart:math';
-
-import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
+import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_transition.dart';
 import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/dynamics.dart';
@@ -20,6 +18,7 @@ import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/contact/view.dart';
 import 'package:PiliPlus/pages/fav_panel/view.dart';
 import 'package:PiliPlus/pages/share/view.dart';
+import 'package:PiliPlus/pages/video/widgets/video_bottom_sheet_layout.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/extension.dart';
@@ -161,16 +160,14 @@ abstract final class PageUtils {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(640, ContextExtensions(context).mediaQueryShortestSide),
-      ),
+      constraints: const BoxConstraints(),
       builder: (BuildContext context) {
         final maxChildSize =
             PlatformUtils.isMobile &&
                 !ContextExtensions(context).mediaQuerySize.isPortrait
             ? 1.0
             : 0.7;
-        return DraggableScrollableSheet(
+        final child = DraggableScrollableSheet(
           minChildSize: 0,
           maxChildSize: 1,
           snap: true,
@@ -184,11 +181,12 @@ abstract final class PageUtils {
             );
           },
         );
+        return ModalBottomSheetLayout.width(child: child);
       },
     );
   }
 
-  static void reportVideo(int aid) {
+  static void reportVideo(Object aid) {
     Get.toNamed(
       '/webview',
       parameters: {'url': 'https://www.bilibili.com/appeal/?avid=$aid'},
@@ -480,7 +478,7 @@ abstract final class PageUtils {
   static Future<void>? showVideoBottomSheet(
     BuildContext context, {
     required Widget child,
-    ValueGetter<EdgeInsets>? padding,
+    double padding = 0,
     double maxWidth = 500,
   }) {
     if (!context.mounted) {
@@ -488,22 +486,13 @@ abstract final class PageUtils {
     }
     return Get.key.currentState!.push(
       PublishRoute(
-        pageBuilder: (context, animation, secondaryAnimation) {
-          // 显式调用扩展，避免与 GetX 的同名 BuildContext 扩展产生歧义
-          final isPortrait = ContextExtensions(context).isPortrait;
-          return SafeArea(
-            child: CustomFractionallySizedBox(
-              maxWidth: maxWidth,
-              widthFactor: isPortrait ? 1.0 : 0.5,
-              heightFactor: isPortrait ? 0.7 : 1.0,
-              alignment: isPortrait ? .bottomCenter : .centerRight,
-              child: Padding(
-                padding: isPortrait ? padding?.call() ?? .zero : .zero,
-                child: child,
-              ),
-            ),
-          );
-        },
+        pageBuilder: (_, _, _) => SafeArea(
+          child: VideoSheetLayout(
+            maxWidth: maxWidth,
+            padding: padding,
+            child: child,
+          ),
+        ),
         transitionDuration: const Duration(milliseconds: 350),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
           final begin = ContextExtensions(context).isPortrait
@@ -551,7 +540,6 @@ abstract final class PageUtils {
     int? progress, // milliseconds
     Map? extraArguments,
     bool off = false,
-    bool isVertical = false,
     Dimension? dimension,
     Object? heroTag,
     int? rootRpId,
@@ -569,7 +557,7 @@ abstract final class PageUtils {
       'title': ?title,
       'progress': ?progress,
       'videoType': videoType,
-      'isVertical': dimension?.isVertical ?? isVertical,
+      'dimension': ?dimension,
       'heroTag': tag,
       rootRpIdKey: ?rootRpId,
       secondRpIdKey: ?secondRpId,

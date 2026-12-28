@@ -28,38 +28,26 @@ class LiveItem extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
-              aspectRatio: Style.aspectRatio,
-              child: LayoutBuilder(
-                builder: (context, boxConstraints) {
-                  double maxWidth = boxConstraints.maxWidth;
-                  double maxHeight = boxConstraints.maxHeight;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      NetworkImgLayer(
-                        src: liveItem.cover,
-                        width: maxWidth,
-                        height: maxHeight,
-                        borderRadius: BorderRadius.zero, // 此处应为非表情类型，且默认不需要圆角
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: AnimatedOpacity(
-                          opacity: 1,
-                          duration: const Duration(milliseconds: 200),
-                          child: liveStat(
-                            liveItem.online,
-                            liveItem.cateName,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AspectRatio(
+                  aspectRatio: Style.aspectRatio,
+                  child: NetworkImgLayer.adaptive(
+                    src: liveItem.cover,
+                    borderRadius: const .vertical(top: .circular(12)),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: liveStat(
+                    liveItem.online,
+                    liveItem.cateName,
+                  ),
+                ),
+              ],
             ),
             liveContent(theme),
           ],

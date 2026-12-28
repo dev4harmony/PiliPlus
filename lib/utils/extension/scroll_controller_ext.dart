@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart' show ScrollController, Curves;
+import 'package:flutter/widgets.dart'
+    show ScrollController, Curves, ScrollPosition;
 
 extension ScrollControllerExt on ScrollController {
   void animToTop() => animTo(0);
@@ -9,13 +10,28 @@ extension ScrollControllerExt on ScrollController {
   }) {
     final positions = this.positions;
     if (positions.length != 1) return;
+    positions.single.animTo(offset, duration: duration);
+  }
 
-    final position = positions.single;
-    final maxOffset = position.viewportDimension * 2;
-    if ((offset - position.pixels).abs() >= maxOffset) {
-      position.jumpTo(maxOffset);
+  void jumpToTop() {
+    final positions = this.positions;
+    if (positions.length != 1) return;
+    positions.single.jumpToTop();
+  }
+}
+
+extension ScrollPositionExt on ScrollPosition {
+  void animToTop() => animTo(0);
+
+  void animTo(
+    double offset, {
+    Duration duration = const Duration(milliseconds: 800),
+  }) {
+    final maxOffset = viewportDimension * 2;
+    if ((offset - pixels).abs() >= maxOffset) {
+      jumpTo(offset < pixels ? offset + maxOffset : offset - maxOffset);
     }
-    position.animateTo(
+    animateTo(
       offset,
       duration: duration,
       curve: Curves.easeOutCirc,
@@ -23,8 +39,6 @@ extension ScrollControllerExt on ScrollController {
   }
 
   void jumpToTop() {
-    final positions = this.positions;
-    if (positions.length != 1) return;
-    positions.single.jumpTo(0);
+    jumpTo(0);
   }
 }

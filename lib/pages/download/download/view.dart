@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
@@ -213,7 +215,6 @@ class _DownloadPageState extends State<DownloadPage>
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.viewPaddingOf(context);
     return Obx(() {
       final enableMultiSelect = _controller.enableMultiSelect.value;
       return popScope(
@@ -254,8 +255,7 @@ class _DownloadPageState extends State<DownloadPage>
               ],
             ),
           ),
-          body: Padding(
-            padding: EdgeInsets.only(left: padding.left, right: padding.right),
+          body: ViewSafeArea.horizontal(
             child: CustomScrollView(
               slivers: [
                 Obx(() {
@@ -379,9 +379,7 @@ class _DownloadPageState extends State<DownloadPage>
                   }
                   return const HttpError();
                 }),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: padding.bottom + 100),
-                ),
+                const ViewSliverSafeArea.bottom(),
               ],
             ),
           ),

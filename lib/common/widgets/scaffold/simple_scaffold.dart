@@ -1,3 +1,25 @@
+// ignore_for_file: library_private_types_in_public_api
+
+/*
+ * This file is part of PiliPlus
+ *
+ * PiliPlus is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * PiliPlus is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with PiliPlus.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import 'dart:math' as math;
+
+import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/rendering.dart'
@@ -21,6 +43,7 @@ class SimpleScaffold extends StatefulWidget {
     this.backgroundColor,
     this.fab,
     this.appBar,
+    this.extendBodyBehindAppBar = false,
     required this.body,
     this.fabSideLocked = false,
   });
@@ -29,6 +52,7 @@ class SimpleScaffold extends StatefulWidget {
   final Widget? fab;
   final Widget? appBar;
   final Widget body;
+  final bool extendBodyBehindAppBar;
 
   /// 锁定 FAB 恒在右侧（禁用智感握姿换边），用于 fab 自带左右位移动画的页面
   final bool fabSideLocked;
@@ -99,6 +123,7 @@ class _SimpleScaffoldState extends State<SimpleScaffold>
         fab: widget.fab,
         fabSideLocked: widget.fabSideLocked,
         appBar: widget.appBar,
+        extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
         body: widget.body,
       ),
     );
@@ -114,6 +139,7 @@ class ScaffoldLayout
     this.statusBar,
     this.fab,
     this.appBar,
+    this.extendBodyBehindAppBar = false,
     required this.body,
     this.fabSideLocked = false,
   });
@@ -122,6 +148,7 @@ class ScaffoldLayout
   final Widget? fab;
   final Widget? appBar;
   final Widget body;
+  final bool extendBodyBehindAppBar;
   final bool fabSideLocked;
 
   @override
@@ -136,30 +163,47 @@ class ScaffoldLayout
   };
 
   @override
-  SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox> createRenderObject(
-    BuildContext context,
-  ) {
-    return _RenderScaffoldLayout()..fabSideLocked = fabSideLocked;
+  _RenderScaffoldLayout createRenderObject(BuildContext context) {
+    return _RenderScaffoldLayout(
+      extendBodyBehindAppBar: extendBodyBehindAppBar,
+    )..fabSideLocked = fabSideLocked;
   }
 
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox>
-    renderObject,
+    _RenderScaffoldLayout renderObject,
   ) {
-    (renderObject as _RenderScaffoldLayout).fabSideLocked = fabSideLocked;
+    renderObject
+      ..extendBodyBehindAppBar = extendBodyBehindAppBar
+      ..fabSideLocked = fabSideLocked;
   }
 }
 
 class _RenderScaffoldLayout extends RenderBox
-    with SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox> {
+    with
+        SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox>,
+        SlottedLayoutMixin {
+  _RenderScaffoldLayout({
+    required this._extendBodyBehindAppBar,
+  });
+
   RenderBox? get fab => childForSlot(.fab);
   RenderBox? get appBar => childForSlot(.appBar);
   RenderBox? get statusBar => childForSlot(.statusBar);
   RenderBox get body => childForSlot(.body)!;
 
   bool fabSideLocked = false;
+
+  bool _extendBodyBehindAppBar;
+  set extendBodyBehindAppBar(bool value) {
+    if (_extendBodyBehindAppBar == value) return;
+    _extendBodyBehindAppBar = value;
+    markNeedsLayout();
+  }
+
+  @override
+  Iterable<ScaffoldType> get slots => ScaffoldType.values;
 
   Offset _getOffset(RenderBox child) {
     return (child.parentData as BoxParentData).offset;
@@ -194,11 +238,16 @@ class _RenderScaffoldLayout extends RenderBox
       ).height;
       _setOffset(appBar, .zero);
 
-      bodyOffset = Offset(0, appBarHeight);
-      bodyConstraints = BoxConstraints.tightFor(
-        width: constraints.maxWidth,
-        height: constraints.maxHeight - appBarHeight,
-      );
+      if (_extendBodyBehindAppBar) {
+        bodyOffset = .zero;
+        bodyConstraints = constraints;
+      } else {
+        bodyOffset = Offset(0, appBarHeight);
+        bodyConstraints = BoxConstraints.tightFor(
+          width: constraints.maxWidth,
+          height: math.max(constraints.maxHeight - appBarHeight, 0.0),
+        );
+      }
     } else {
       bodyOffset = .zero;
       bodyConstraints = constraints;
@@ -222,8 +271,8 @@ class _RenderScaffoldLayout extends RenderBox
       }
     }
 
-    doPaint(appBar);
     doPaint(body);
+    doPaint(appBar);
     doPaint(fab);
   }
 

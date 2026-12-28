@@ -5,7 +5,7 @@ import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
 import 'package:PiliPlus/harmony_adapt/harmony_channel.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/pages/article/controller.dart';
-import 'package:PiliPlus/pages/audio/controller.dart';
+import 'package:PiliPlus/pages/audio/online_controller.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -23,7 +23,7 @@ abstract class HarmonyContinuation {
       final map = switch (owner) {
         PlPlayerController c => c.playSnapshot,
         LiveRoomController c => _liveState(c),
-        AudioController c => _audioState(c),
+        OnlineAudioController c => _audioState(c),
         ArticleController c => _articleState(c),
         _ => null,
       };
@@ -41,7 +41,7 @@ abstract class HarmonyContinuation {
     'onlyPlayAudio': c.plPlayerController.onlyPlayAudio.value,
   };
 
-  static Map<String, dynamic> _audioState(AudioController c) => {
+  static Map<String, dynamic> _audioState(OnlineAudioController c) => {
     'type': 'audioPage',
     'id': c.id.toInt(),
     'oid': c.oid.toInt(),

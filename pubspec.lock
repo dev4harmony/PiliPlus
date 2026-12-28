@@ -217,7 +217,7 @@ packages:
     description:
       path: cached_network_image
       ref: develop
-      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
+      resolved-ref: d0c83bc6d8ea3a4a0a05ac702a7b5b3bb5d89540
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
     version: "4.11.1"
@@ -225,8 +225,8 @@ packages:
     dependency: transitive
     description:
       path: cached_network_image_platform_interface
-      ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
-      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
+      ref: d0c83bc6d8ea3a4a0a05ac702a7b5b3bb5d89540
+      resolved-ref: d0c83bc6d8ea3a4a0a05ac702a7b5b3bb5d89540
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
     version: "5.2.0"
@@ -512,7 +512,7 @@ packages:
     description:
       path: "."
       ref: dev
-      resolved-ref: d9136d5d85f41cd92f80771b84ef7c9d4c97e95c
+      resolved-ref: "6337e02221c3e018cc95e5aa8abbf29e38999c61"
       url: "https://github.com/bggRGjQaUbCoE/extended_nested_scroll_view.git"
     source: git
     version: "6.2.1"
@@ -1359,7 +1359,7 @@ packages:
     description:
       path: "."
       ref: dev
-      resolved-ref: "78472680933ac632e2f1ee1eb5994ca2951d562c"
+      resolved-ref: "36f19901361aea86ae22b357b981ef668d7b29d9"
       url: "https://github.com/bggRGjQaUbCoE/octo_image.git"
     source: git
     version: "2.1.2"
@@ -1519,6 +1519,15 @@ packages:
       url: "https://gitcode.com/openharmony-tpc/flutter_packages.git"
     source: git
     version: "26.2.0"
+  piliplus_share:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: main
+      resolved-ref: "8533bfc8f8a910be7c9cc98ee387bd207b088815"
+      url: "https://github.com/bggRGjQaUbCoE/piliplus_share.git"
+    source: git
+    version: "1.0.0+1"
   platform:
     dependency: transitive
     description:

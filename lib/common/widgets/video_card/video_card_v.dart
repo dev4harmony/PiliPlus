@@ -6,7 +6,6 @@ import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_transition.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
-import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_rec_video_item.dart';
@@ -114,18 +113,15 @@ class _VideoCardVState extends State<VideoCardV> {
       case 'av':
         var bvid = videoItem.bvid ?? IdUtils.av2bv(videoItem.aid!);
         var cid = videoItem.cid;
-        bool isVertical = false;
         Dimension? dimension;
         if (videoItem is RcmdVideoItemAppModel) {
-          if (videoItem.uri case final uri?) {
-            isVertical = uri.isVerticalFromUri;
-          }
+          dimension = videoItem.uri?.dimension;
         }
         if (cid == null) {
           if (await SearchHttp.ab2cWithDimension(aid: videoItem.aid, bvid: bvid)
               case final res?) {
             cid = res.cid;
-            dimension = res.dimension;
+            dimension ??= res.dimension;
           }
         }
         if (cid != null) {
@@ -135,7 +131,6 @@ class _VideoCardVState extends State<VideoCardV> {
             cid: cid,
             cover: videoItem.cover,
             title: videoItem.title,
-            isVertical: isVertical,
             dimension: dimension,
             // 退化成普通进入时会由 toVideoPage 生成新的随机 tag
             heroTag: useHero ? _heroTag : null,
@@ -170,12 +165,31 @@ class _VideoCardVState extends State<VideoCardV> {
         onTap: onPushDetail,
         onLongPress: onLongPress,
         onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+        borderRadius: const .all(.circular(12)),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: .start,
           children: [
-            _CoverBuilder(
-              cover: videoItem.cover,
-              duration: videoItem.duration,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AspectRatio(
+                  aspectRatio: Style.aspectRatio,
+                  child: NetworkImgLayer.adaptive(
+                    src: videoItem.cover,
+                    borderRadius: const .vertical(top: .circular(12)),
+                  ),
+                ),
+                if (videoItem.duration > 0)
+                  PBadge(
+                    bottom: 6,
+                    right: 7,
+                    size: .small,
+                    type: .gray,
+                    text: DurationUtils.formatDuration(
+                      videoItem.duration,
+                    ),
+                  ),
+              ],
             ),
             content(context),
           ],
@@ -333,108 +347,6 @@ class _VideoCardVState extends State<VideoCardV> {
         //   const SizedBox(width: 2),
         // ]
       ],
-    );
-  }
-}
-
-class _CoverBuilder extends StatelessWidget {
-  const _CoverBuilder({
-    required this.cover,
-    required this.duration,
-  });
-
-  final String? cover;
-  final int duration;
-
-  // 缓存 builder 闭包，避免每次 rebuild 产生新实例触发 scheduleLayoutCallback
-  static Widget _buildCover(
-    BuildContext context,
-    BoxConstraints constraints,
-    String? cover,
-    int duration,
-  ) {
-    final double maxWidth = constraints.maxWidth;
-    final double maxHeight = constraints.maxHeight;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        NetworkImgLayer(
-          src: cover,
-          width: maxWidth,
-          height: maxHeight,
-          borderRadius: BorderRadius.zero,
-        ),
-        if (duration > 0)
-          PBadge(
-            bottom: 6,
-            right: 7,
-            size: PBadgeSize.small,
-            type: PBadgeType.gray,
-            text: DurationUtils.formatDuration(duration),
-          ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _CachedLayoutBuilder(
-      cover: cover,
-      duration: duration,
-    );
-  }
-}
-
-class _CachedLayoutBuilder extends StatefulWidget {
-  const _CachedLayoutBuilder({
-    required this.cover,
-    required this.duration,
-  });
-
-  final String? cover;
-  final int duration;
-
-  @override
-  State<_CachedLayoutBuilder> createState() => _CachedLayoutBuilderState();
-}
-
-class _CachedLayoutBuilderState extends State<_CachedLayoutBuilder> {
-  BoxConstraints? _previousConstraints;
-  Widget? _cachedChild;
-
-  // 稳定的闭包实例，不会因父 rebuild 而改变
-  late final Widget Function(BuildContext, BoxConstraints) _builder = _build;
-
-  Widget _build(BuildContext context, BoxConstraints constraints) {
-    // 约束未变时直接返回缓存，跳过子树重建
-    if (_cachedChild != null && constraints == _previousConstraints) {
-      return _cachedChild!;
-    }
-    _previousConstraints = constraints;
-    _cachedChild = _CoverBuilder._buildCover(
-      context,
-      constraints,
-      widget.cover,
-      widget.duration,
-    );
-    return _cachedChild!;
-  }
-
-  @override
-  void didUpdateWidget(_CachedLayoutBuilder oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 数据源变化时清除缓存，强制下次重建
-    if (oldWidget.cover != widget.cover ||
-        oldWidget.duration != widget.duration) {
-      _cachedChild = null;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: Style.aspectRatio,
-      child: LayoutBuilder(builder: _builder),
     );
   }
 }

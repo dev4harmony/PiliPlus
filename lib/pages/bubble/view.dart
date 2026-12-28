@@ -3,14 +3,16 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scroll_physics.dart';
+import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/bubble/dyn_list.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/bubble/controller.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart'
     hide ListTile, SliverGridDelegateWithMaxCrossAxisExtent;
@@ -53,18 +55,14 @@ class _BubblePageState extends State<BubblePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final padding = MediaQuery.viewPaddingOf(context);
     Widget child = refreshIndicator(
       onRefresh: _controller.onRefresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         controller: _controller.scrollController,
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(bottom: padding.bottom + 100),
-            sliver: Obx(
-              () => _buildBody(_controller.loadingState.value),
-            ),
+          ViewSliverSafeArea.bottom(
+            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],
       ),
@@ -72,63 +70,60 @@ class _BubblePageState extends State<BubblePage>
     if (widget.categoryId != null) {
       return child;
     } else {
-      child = Stack(
-        clipBehavior: .none,
-        children: [
-          child,
-          Positioned(
-            right: kFloatingActionButtonMargin,
-            bottom: kFloatingActionButtonMargin + padding.bottom,
-            child: Obx(
-              () {
-                final sortInfo = _controller.sortInfo.value;
-                if (sortInfo == null || sortInfo.showSort != true) {
-                  return const SizedBox.shrink();
-                }
-                final item = sortInfo.sortItems?.firstWhereOrNull(
-                  (e) => e.sortType == sortInfo.curSortType,
-                );
-                if (item != null) {
-                  return FloatingActionButton.extended(
-                    tooltip: '排序',
-                    onPressed: () => showDialog(
-                      context: context,
-                      builder: (context) => SimpleDialog(
-                        clipBehavior: .hardEdge,
-                        contentPadding: const .symmetric(vertical: 12),
-                        children: sortInfo.sortItems!.map(
-                          (e) {
-                            final isSelected = item.sortType == e.sortType;
-                            return ListTile(
-                              dense: true,
-                              enabled: !isSelected,
-                              onTap: () {
-                                Get.back();
-                                if (!isSelected) {
-                                  _controller.onSort(e.sortType);
-                                }
-                              },
-                              title: Text(
-                                e.text!,
-                                style: const TextStyle(fontSize: 14),
-                              ),
-                              trailing: isSelected
-                                  ? const Icon(size: 22, Icons.check)
-                                  : null,
-                            );
-                          },
-                        ).toList(),
-                      ),
-                    ),
-                    icon: const Icon(Icons.sort, size: 20),
-                    label: Text(item.text!),
-                  );
-                }
+      child = ScaffoldLayout(
+        body: child,
+        fab: ViewSafeArea.bottom(
+          minRight: kFloatingActionButtonMargin,
+          minBottom: kFloatingActionButtonMargin,
+          child: Obx(
+            () {
+              final sortInfo = _controller.sortInfo.value;
+              if (sortInfo == null || sortInfo.showSort != true) {
                 return const SizedBox.shrink();
-              },
-            ),
+              }
+              final item = sortInfo.sortItems?.firstWhereOrNull(
+                (e) => e.sortType == sortInfo.curSortType,
+              );
+              if (item != null) {
+                return FloatingActionButton.extended(
+                  tooltip: '排序',
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (context) => SimpleDialog(
+                      clipBehavior: .hardEdge,
+                      contentPadding: const .symmetric(vertical: 12),
+                      children: sortInfo.sortItems!.map(
+                        (e) {
+                          final isSelected = item.sortType == e.sortType;
+                          return ListTile(
+                            dense: true,
+                            enabled: !isSelected,
+                            onTap: () {
+                              Get.back();
+                              if (!isSelected) {
+                                _controller.onSort(e.sortType);
+                              }
+                            },
+                            title: Text(
+                              e.text!,
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(size: 22, Icons.check)
+                                : null,
+                          );
+                        },
+                      ).toList(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.sort, size: 20),
+                  label: Text(item.text!),
+                );
+              }
+              return const SizedBox.shrink();
+            },
           ),
-        ],
+        ),
       );
     }
     return SimpleScaffold(
@@ -141,8 +136,7 @@ class _BubblePageState extends State<BubblePage>
           return Text('$tribeName小站');
         }),
       ),
-      body: Padding(
-        padding: EdgeInsets.only(left: padding.left, right: padding.right),
+      body: ViewSafeArea.horizontal(
         child: Obx(() {
           final tabs = _controller.tabs.value;
           if (tabs == null || tabs.isEmpty) {

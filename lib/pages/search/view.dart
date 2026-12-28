@@ -4,6 +4,9 @@ import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
+import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
@@ -30,7 +33,6 @@ class _SearchPageState extends State<SearchPage> {
   late final SSearchController _searchController;
   late ThemeData theme;
   late bool isPortrait;
-  late EdgeInsets padding;
 
   @override
   void initState() {
@@ -42,7 +44,6 @@ class _SearchPageState extends State<SearchPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     theme = Theme.of(context);
-    padding = MediaQuery.viewPaddingOf(context);
     isPortrait = MediaQuery.sizeOf(context).isPortrait;
   }
 
@@ -57,26 +58,27 @@ class _SearchPageState extends State<SearchPage> {
 
     return SimpleScaffold(
       appBar: _buildAppBar,
-      body: Padding(
-        padding: .only(left: padding.left, right: padding.right),
-        child: CustomScrollView(
-          slivers: [
-            if (_searchController.searchSuggestion) _buildSearchSuggest(),
-            if (isPortrait) ...[
-              ?trending,
-              _buildHistory,
-              ?rcmd,
-            ] else if (trending != null || rcmd != null)
-              SliverCrossAxisGroup(
-                slivers: [
-                  SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
-                  _buildHistory,
-                ],
-              )
-            else
-              _buildHistory,
-            SliverPadding(padding: .only(bottom: padding.bottom)),
-          ],
+      body: ViewSafeArea.horizontal(
+        child: ViewInsetsSafeArea(
+          child: CustomScrollView(
+            slivers: [
+              if (_searchController.searchSuggestion) _buildSearchSuggest(),
+              if (isPortrait) ...[
+                ?trending,
+                _buildHistory,
+                ?rcmd,
+              ] else if (trending != null || rcmd != null)
+                SliverCrossAxisGroup(
+                  slivers: [
+                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+                    _buildHistory,
+                  ],
+                )
+              else
+                _buildHistory,
+              const ViewSliverSafeArea.bottom(),
+            ],
+          ),
         ),
       ),
     );

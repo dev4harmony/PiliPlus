@@ -33,27 +33,28 @@ class _MatchInfoPageState extends CommonDynPageState<MatchInfoPage> {
 
   @override
   Widget build(BuildContext context) {
-    final child = SimpleScaffold(
-      appBar: AppBar(title: const Text('比赛详情')),
-      body: ViewSafeArea(
-        child: refreshIndicator(
-          onRefresh: controller.onRefresh,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              Obx(() => _buildInfo(controller.infoState.value)),
-              buildReplyHeader(),
-              Obx(() => replyList(controller.loadingState.value)),
-            ],
+    return fabAnimWrapper(
+      child: SimpleScaffold(
+        appBar: AppBar(title: const Text('比赛详情')),
+        body: ViewSafeArea.horizontal(
+          child: refreshIndicator(
+            onRefresh: controller.onRefresh,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                Obx(() => _buildInfo(controller.infoState.value)),
+                buildReplyHeader(),
+                Obx(() => replyList(controller.loadingState.value)),
+              ],
+            ),
           ),
+        ).constraintWidth(),
+        fab: SlideTransition(
+          position: fabAnimation,
+          child: fabButton,
         ),
-      ).constraintWidth(),
-      fab: SlideTransition(
-        position: fabAnimation,
-        child: fabButton,
       ),
     );
-    return fabAnimWrapper(child: child);
   }
 
   Widget _buildInfo(LoadingState<MatchContest?> infoState) {
@@ -84,7 +85,7 @@ class _MatchInfoPageState extends CommonDynPageState<MatchInfoPage> {
             ),
           ),
         ),
-        body: ViewSafeArea(
+        body: ViewSafeArea.horizontal(
           child: VideoReplyReplyPanel(
             enableSlide: false,
             id: id,

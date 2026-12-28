@@ -32,8 +32,8 @@
 
 | 项 | 当前值 | 说明 |
 | --- | --- | --- |
-| 已同步上游基线 | `tag: 2.2.1`（`217fb54f5`） | 双父合并已入 `ohos` |
-| 下轮同步起点 | `217fb54f5..<upstream>/main` | `<upstream>` 指向上游 `bggRGjQaUbCoE/PiliPlus`；保留第二父提交后，增量从 `217fb54f5` 起算 |
+| 已同步上游基线 | `tag: 2.2.2-pre2`（`20f6f0228`） | 双父合并（从 `217fb54f5` 推进 71 个上游提交） |
+| 下轮同步起点 | `20f6f0228..<upstream>/main` | `<upstream>` 指向上游 `bggRGjQaUbCoE/PiliPlus`；保留第二父提交后，增量从 `20f6f0228` 起算 |
 | 应用包名 | `com.example.piliplus` | 定义于 `ohos/AppScope/app.json5` |
 
 ### 1.3 构建环境
@@ -172,25 +172,30 @@ git merge --no-ff --no-commit <target_tag_or_sha>
 
 ### 5.2 上游私有 Flutter SDK 补丁 API 收敛（每轮必查）
 
-上游会对 Flutter SDK 打私有补丁，即使在 `oh-3.47.9-dev` 上也不存在以下 API，合并后必须全仓 grep 收敛为 0 命中：
+上游会对 Flutter SDK 打私有补丁（并跟进更高版 Flutter 如 `3.50.x`），在 `oh-3.47.9-dev` 上不存在以下 API，合并后必须全仓 grep 收敛为 0 命中：
 
-| 上游私有补丁 API | 本仓标准等价写法 |
+| 上游私有补丁 / 高版本 API | 本仓标准等价写法 |
 | --- | --- |
 | `MediaQuery.isPortraitOf(context)` | `MediaQuery.sizeOf(context).isPortrait`（需 import `size_ext.dart`） |
 | `MediaQuery.shortestSideOf(context)` | `MediaQuery.sizeOf(context).shortestSide` |
 | `MediaQuery.isTabletOf(context)` | `MediaQuery.sizeOf(context).shortestSide >= 600` |
 | `WidgetSpan(rawText: ...)` | 移除 `rawText` 参数 |
 | `DynTabBar` | 不引入，沿用标准 `TabBar` |
+| `ScrollableState.shouldIgnorePointer` | 使用 `_scrollable?.position.isScrollingNotifier.value ?? false` 等价判断 |
+| `layout_builder.patch` / `sliver.patch` 扩展参数 | 在应用层自实现等价 `RenderObjectWidget`（如 `VideoLayoutBuilder`、`SliverConstrainedCrossAxis`） |
+| `DraggableScrollableSheet` / `DynamicSliverAppBar` 私有补丁参数 | 保留本仓 `TopicDraggableScrollableSheet` 与 `DynamicSliverAppBar.medium(onPerformLayout: ...)` 签名 |
 
 ### 5.3 其它固定适配差异
 
-1. **`share_plus` 旧 API**：鸿蒙 `br_share_plus-v10.1.1_ohos` 仅有静态 `Share.share(...)` / `Share.shareXFiles(...)`，**不存在 `SharePlus.instance` / `ShareParams`**（全仓 5 处分享调用点不可改回新 API）。
-2. **`media_kit` `PlayerStream.size` 缺失**：鸿蒙 `media_kit` fork 无合成的 `size` 流，直播间 `lib/pages/live_room/controller.dart`（`_startSizeSub`）等处必须订阅 `stream.videoParams` 解析宽高。
-3. **上游删除但鸿蒙仍引用的文件**：如 `lib/utils/extension/context_ext.dart`，合并出现 UD 冲突时须保留 OURS。
-4. **跨设备接续契约**：上游重构页面路由参数或控制器字段类型（例如视频/直播/音频/专栏的状态字段或路由入参）时，必须同步核对 `lib/harmony_adapt/continuation.dart` 的序列化与还原逻辑。
-5. **JNI / Android 绑定替身**：`lib/utils/android/bindings.g.dart` 为无 JNI 替身，勿引入 `jni` / `jnigen` 依赖。
-6. **Windows 宿主机 `flutter test` 限制**：在 Windows 宿主机直接执行 `flutter test` 时，`packages/cnativeapi/hook/build.dart` 编译 Windows 原生资产会在 Windows 10 SDK `10.0.19041.0` 触发 `GdiplusTypes.h` 的 `NOMINMAX` 编译报错（`C3861: min/max`）；`flutter build hap` 走 OpenHarmony 工具链已短路不受影响。日常以 `dart analyze`（含 `test/`）+ `flutter build hap` 为准。
-7. **已知残留项**：`lib/pages/webview/view.dart` 的 Linux 分支当前仍为 `'unsupported'` 占位页；`lib/harmony_adapt/harmony_channel.dart` 内的 `static Future csy(value)` 为历史残留死代码（原生 `HarmonyChannel.ets` 无对应 handler）。
+1. **`share_plus` 与 `file_picker` 旧 API**：鸿蒙 `br_share_plus-v10.1.1_ohos` 仅有静态 `Share.share(...)` / `Share.shareXFiles(...)`，**不存在 `SharePlus.instance` / `ShareParams`**；鸿蒙 `packages/file_picker` shim 选目录方法为静态 `FilePicker.getDirectoryPath(...)`，**不存在 v11 的 `FilePicker.pickDirectory(...)`**。
+2. **主播放器必须保留 `Video` 而非 `SimpleVideo`**：`lib/plugin/pl_player/view/view.dart` 的 `_videoWidget` 须继续使用 `media_kit_video` 的 `Video(...)`（并带 `key: ValueKey(videoController)`、`pauseUponEnteringBackgroundMode: false`、`wakelock: false`），不可替换为上游自建或 `media_kit_video` 的 `SimpleVideo`——鸿蒙版 `media_kit_video` 的 `Video` 负责按 `devicePixelRatio` 换算 HDR XComponent 布局尺寸，并在切回前台时调用 `didEnterForeground()` 唤醒原生输出恢复（`SimpleVideo` 仅用于相册 Live Photo）。
+3. **`media_kit` `PlayerStream.size` 缺失**：鸿蒙 `media_kit` fork 无合成的 `size` 流，直播间 `lib/pages/live_room/controller.dart`（`_startSizeSub`）等处必须订阅 `stream.videoParams` 解析宽高。
+4. **上游删除但鸿蒙仍引用的文件**：如 `lib/utils/extension/context_ext.dart`，合并出现 UD 冲突时须保留 OURS。
+5. **跨设备接续契约**：上游重构页面路由参数或控制器字段类型（例如视频/直播/音频/专栏的状态字段或路由入参，如 `AudioController` 拆分为 `OnlineAudioController`）时，必须同步核对 `lib/harmony_adapt/continuation.dart` 的序列化与还原逻辑。
+6. **上游纯 Dart git 依赖联动**：如 `cached_network_image_ce` 新增 `isCacheWidth` 时须同步推进 `pubspec.lock` 中 `octo_image`（`bggRGjQaUbCoE/octo_image`）的 `resolved-ref`，避免 `dart analyze` 通过但 `flutter build hap` AOT 编译失败。
+7. **JNI / Android 绑定替身**：`lib/utils/android/bindings.g.dart` 为无 JNI 替身，勿引入 `jni` / `jnigen` 依赖。
+8. **Windows 宿主机 `flutter test` 限制**：在 Windows 宿主机直接执行 `flutter test` 时，`packages/cnativeapi/hook/build.dart` 编译 Windows 原生资产会在 Windows 10 SDK `10.0.19041.0` 触发 `GdiplusTypes.h` 的 `NOMINMAX` 编译报错（`C3861: min/max`）；`flutter build hap` 走 OpenHarmony 工具链已短路不受影响。日常以 `dart analyze`（含 `test/`）+ `flutter build hap` 为准。
+9. **已知残留项**：`lib/pages/webview/view.dart` 的 Linux 分支当前仍为 `'unsupported'` 占位页；`lib/harmony_adapt/harmony_channel.dart` 内的 `static Future csy(value)` 为历史残留死代码（原生 `HarmonyChannel.ets` 无对应 handler）。
 
 ---
 

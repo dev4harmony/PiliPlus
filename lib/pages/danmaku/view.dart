@@ -6,10 +6,8 @@ import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
-import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 传入播放器控制器，监听播放进度，加载对应弹幕
@@ -19,7 +17,6 @@ class PlDanmaku extends StatefulWidget {
   final bool isPipMode;
   final bool isFullScreen;
   final bool isFileSource;
-  final Size size;
 
   const PlDanmaku({
     super.key,
@@ -28,7 +25,6 @@ class PlDanmaku extends StatefulWidget {
     this.isPipMode = false,
     required this.isFullScreen,
     required this.isFileSource,
-    required this.size,
   });
 
   @override
@@ -77,6 +73,9 @@ class _PlDanmakuState extends State<PlDanmaku> {
           speed: playerController.playbackSpeed,
         ),
       );
+    }
+    if (widget.cid != oldWidget.cid) {
+      _plDanmakuController.reset(widget.cid);
     }
   }
 
@@ -175,29 +174,16 @@ class _PlDanmakuState extends State<PlDanmaku> {
       notFullscreen: widget.notFullscreen,
       speed: playerController.playbackSpeed,
     );
-    // 与顶部控件共用同一套顶部避让，并把可视高度同步减去，让弹幕轨道按
-    // 缩小后的区域正确排布：鸿蒙全屏画面铺满窗口，覆盖层自行避让。
-    final inset = harmonyDecorTopInset(
-      context,
-      isFullScreen: widget.isFullScreen,
-      removeSafeArea: playerController.removeSafeArea,
-    );
-    final danmakuSize = inset == null
-        ? widget.size
-        : Size(widget.size.width, widget.size.height - inset);
-    return Obx(
-      () => AnimatedOpacity(
-        opacity: playerController.enableShowDanmaku.value
-            ? playerController.danmakuOpacity.value
-            : 0,
-        duration: const Duration(milliseconds: 100),
-        child: DanmakuScreen<DanmakuExtra>(
-          createdController: (e) {
-            playerController.danmakuController = _controller = e;
-          },
-          option: option,
-          size: danmakuSize,
-        ),
+    // 鸿蒙端锁定的 Starfallan/canvas_danmaku 仍要求显式传入 size；外层
+    // PLVideoPlayer 已通过 TopInsetPadding 扣除顶部装饰避让，此处直接用
+    // LayoutBuilder 获取扣完避让后的精确绘制区域。
+    return LayoutBuilder(
+      builder: (context, constraints) => DanmakuScreen<DanmakuExtra>(
+        createdController: (e) {
+          playerController.danmakuController = _controller = e;
+        },
+        option: option,
+        size: constraints.biggest,
       ),
     );
   }

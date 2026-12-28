@@ -30,6 +30,7 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/core_palettes_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
+import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/image_memory_cleaner.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/json_file_handler.dart';
@@ -156,7 +157,7 @@ void main() async {
       // 不再锁定方向——直板机系统默认竖屏，平板/折叠/2in1 由系统按形态决定，
       // 智感旋转由系统自动接管。其余平台保持原有的启动方向设置。
       if (!OS.isHarmony)
-        ?(Pref.horizontalScreen ? fullMode() : portraitUpMode()),
+        ?(GlobalData().horizontalScreen ? fullMode() : portraitUpMode()),
       setupServiceLocator(),
       if (Platform.isIOS) IOSPipHelper.init(),
     ]);
@@ -306,8 +307,8 @@ void main() async {
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);
       if (Pref.isWindowMaximized) window.maximize();
       void show([_]) => window
-        ..focus()
-        ..show();
+        ..show()
+        ..focus();
       switch (WidgetsBinding.instance.schedulerPhase) {
         case .idle || .postFrameCallbacks:
           WidgetsBinding.instance.scheduleFrameCallback(show);
@@ -494,22 +495,12 @@ class MyApp extends StatelessWidget {
       );
     }
     if (PlatformUtils.isDesktop) {
-      return BackDetector(
+      child = BackDetector(
         onBack: _onBack,
         child: child,
       );
     }
-    // child = Stack(
-    //   children: [
-    //     child,
-    //      const Center(
-    //       child: ElevatedButton(
-    //         onPressed: toggleSystemBar,
-    //         child: Text('测试'),
-    //       ),
-    //     ),
-    //   ],
-    // );
+    tmpPadding = null;
     return child;
   }
 

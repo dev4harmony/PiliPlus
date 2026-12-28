@@ -5,7 +5,7 @@ mixin _LiveSizeMixin on GetxController, _LiveDataMixin {
 
   void _onSizeChanged((int, int) value) {
     final isVertical = value.$2 > value.$1;
-    isPortrait.value = isVertical;
+    this.isVertical.value = isVertical;
     plPlayerController.isVertical = isVertical;
   }
 

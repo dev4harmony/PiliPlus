@@ -6,6 +6,7 @@ import 'package:PiliPlus/models/user/danmaku_rule_adapter.dart';
 import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/account_adapter.dart';
 import 'package:PiliPlus/utils/accounts/account_type_adapter.dart';
 import 'package:PiliPlus/utils/accounts/cookie_jar_adapter.dart';
@@ -69,6 +70,12 @@ abstract final class GStorage {
 
     _migrateFullScreenMode();
 
+    for (final account in Accounts.account.values) {
+      account
+        ..cookieJar.setBuvid3()
+        ..refreshTokenIfNeeded();
+    }
+
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(
         'reply',
@@ -108,9 +115,11 @@ abstract final class GStorage {
   static Future<List<void>> importAllJsonSettings(
     Map<String, dynamic> map,
   ) {
+    final settingJson = map[setting.name];
+    final videoJson = map[video.name];
     return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
-      video.clear().then((_) => video.putAll(map[video.name])),
+      setting.clear().whenComplete(() => setting.putAll(settingJson)),
+      video.clear().whenComplete(() => video.putAll(videoJson)),
     ]);
   }
 

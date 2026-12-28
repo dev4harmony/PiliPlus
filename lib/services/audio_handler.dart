@@ -51,6 +51,18 @@ typedef _StatusConfig = (
   double speed,
 );
 
+const _skipToPrevious = MediaControl(
+  androidIcon: 'drawable/ic_player_skip_previous',
+  label: 'Previous',
+  action: .skipToPrevious,
+);
+
+const _skipToNext = MediaControl(
+  androidIcon: 'drawable/ic_player_skip_next',
+  label: 'Next',
+  action: .skipToNext,
+);
+
 class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   VideoPlayerServiceHandler({bool? enableBackgroundPlay})
     : enableBackgroundPlay = enableBackgroundPlay ?? Pref.enableBackgroundPlay;
@@ -72,6 +84,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   Future<void>? Function(Duration position)? onSeek;
   void Function()? onSkipToNext;
   void Function()? onSkipToPrevious;
+  bool Function()? hasEpisodes;
 
   @override
   Future<void> play() {
@@ -93,9 +106,11 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
       final tag = playOwner.tag;
       try {
         return switch (playOwner.type) {
-          UgcIntroController => Get.find<UgcIntroController>(tag: tag),
-          PgcIntroController => Get.find<PgcIntroController>(tag: tag),
-          LocalIntroController => Get.find<LocalIntroController>(tag: tag),
+          const (UgcIntroController) => Get.find<UgcIntroController>(tag: tag),
+          const (PgcIntroController) => Get.find<PgcIntroController>(tag: tag),
+          const (LocalIntroController) => Get.find<LocalIntroController>(
+            tag: tag,
+          ),
           _ => throw UnimplementedError(playOwner.type.toString()),
         };
       } catch (_) {
@@ -184,6 +199,10 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
+  bool get _hasEpisodes {
+    return hasEpisodes?.call() ?? _findIntroController()?.hasEpisodes ?? false;
+  }
+
   void _updateState(
     AudioProcessingState state,
     bool playing,
@@ -191,6 +210,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     required Duration position,
     required double speed,
   }) {
+    final hasEpisodes = !isLive && _hasEpisodes;
     playbackState.add(
       playbackState.value.copyWith(
         processingState: state,
@@ -203,10 +223,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
               label: 'Rewind',
               action: .rewind,
             ),
-          if (!isLive)
-            MediaControl.skipToPrevious.copyWith(
-              androidIcon: 'drawable/ic_skip_previous',
-            ),
+          if (hasEpisodes) _skipToPrevious,
           if (playing)
             const MediaControl(
               androidIcon: 'drawable/ic_player_pause',
@@ -219,10 +236,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
               label: 'Play',
               action: .play,
             ),
-          if (!isLive)
-            MediaControl.skipToNext.copyWith(
-              androidIcon: 'drawable/ic_skip_next',
-            ),
+          if (hasEpisodes) _skipToNext,
           if (!isLive)
             const MediaControl(
               androidIcon: 'drawable/ic_player_fast_forward_10s',
@@ -303,7 +317,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   Future<Uri> _artUriFromCache(String? cover) async {
     final url = ImageUtils.thumbnailUrl(
       cover,
-      60,
+      quality: 60,
     );
     if (url.isEmpty) return Uri();
     try {

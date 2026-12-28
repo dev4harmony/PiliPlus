@@ -20,7 +20,6 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
-import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -105,9 +104,9 @@ class _MainAppState extends PopScopeState<MainApp>
       }
     }
     if (!_mainController.useSideBar) {
-      _mainController.useBottomNav = MediaQuery.sizeOf(context).isPortrait ||
-          (OS.isHarmony && Pref.hdsLandscapeNavBar);
+      _mainController.isPortrait = MediaQuery.sizeOf(context).isPortrait;
     }
+    _mainController.syncNativeTopBarActive();
     // 横竖屏切换时同步原生 HDS 沉浸底栏/顶栏显隐
     // 由 ShellBarsObserver 统一管理，避免与路由观察者冲突。
     // 顶栏与底栏是两个独立开关，只启用其一时也要通知，否则横屏下

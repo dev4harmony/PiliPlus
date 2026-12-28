@@ -1,4 +1,13 @@
+import 'package:flutter/widgets.dart' show Element;
 import 'package:material_ui/material_ui.dart';
+
+extension BuildContextExt on BuildContext {
+  void refresh() {
+    if (mounted) {
+      (this as Element).markNeedsBuild();
+    }
+  }
+}
 
 /// from Getx
 extension ContextExtensions on BuildContext {

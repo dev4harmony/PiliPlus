@@ -1,9 +1,8 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
+import 'dart:convert' show jsonEncode;
 
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/im/type.pbenum.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -197,16 +196,14 @@ abstract final class RequestUtils {
                     context: context,
                     useSafeArea: true,
                     isScrollControlled: true,
-                    constraints: BoxConstraints(
-                      maxWidth: min(640, MediaQuery.sizeOf(context).shortestSide),
-                    ),
+                    constraints: const BoxConstraints(),
                     builder: (BuildContext context) {
                       final maxChildSize =
                           PlatformUtils.isMobile &&
                               !MediaQuery.sizeOf(context).isPortrait
                           ? 1.0
                           : 0.7;
-                      return DraggableScrollableSheet(
+                      final child = DraggableScrollableSheet(
                         minChildSize: 0,
                         maxChildSize: 1,
                         snap: true,
@@ -221,6 +218,7 @@ abstract final class RequestUtils {
                           );
                         },
                       );
+                      return ModalBottomSheetLayout.width(child: child);
                     },
                   );
                   if (result != null) {

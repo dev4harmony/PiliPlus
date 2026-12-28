@@ -1,4 +1,5 @@
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:os_type/os_type.dart';
 
 class GlobalData {
   int imgQuality = Pref.picQuality;
@@ -16,6 +17,12 @@ class GlobalData {
   bool dynamicsWaterfallFlow = Pref.dynamicsWaterfallFlow;
 
   bool showMedal = Pref.showMedal;
+
+  // 鸿蒙横屏适配由设备形态与折展状态实时决定，不能缓存启动旧值。
+  bool _horizontalScreen = Pref.horizontalScreen;
+  bool get horizontalScreen =>
+      OS.isHarmony ? Pref.horizontalScreen : _horizontalScreen;
+  set horizontalScreen(bool value) => _horizontalScreen = value;
 
   // 私有构造函数
   GlobalData._();
