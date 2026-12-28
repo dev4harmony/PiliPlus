@@ -2405,7 +2405,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       await resyncSystemBars();
       await OrientationPolicy.onForeground();
       if (PlatformUtils.isMobile &&
-          !horizontalScreen &&
+          !OrientationPolicy.keepCurrentOrientation &&
           isFullScreen.value &&
           !isVertical &&
           !WindowFacts.isWindowMode &&
@@ -2482,9 +2482,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         if (PlatformUtils.isMobile && !WindowFacts.isFreeWindowMode) {
           hideSystemBar();
           if (OS.isHarmony) {
-            // 鸿蒙：方向由 OrientationPolicy 唯一决策——手机竖屏播放形态下
-            // 横屏视频全屏临时转横屏（锁关时转回竖屏会跟回竖屏并自动退出
-            // 全屏），竖屏视频全屏保持竖向；其它形态保持跟随系统。
+            // 鸿蒙：方向由 OrientationPolicy 唯一决策——手机竖屏播放形态以及
+            // 非方形横屏适配设备（平板/三折叠三屏/阔折叠/手机强制横屏适配）在
+            // 竖屏进入横屏视频全屏时主动转横屏，竖屏视频与方形屏/横屏入全屏
+            // 保持原方向。
             await OrientationPolicy.setFullScreen(true);
             // 横屏视频等视口真正变横屏再置全屏布局，避免全屏先在竖屏/中间
             // 尺寸渲染导致比例错误和动画跳变。不主动转屏（等价旧「不改变当前

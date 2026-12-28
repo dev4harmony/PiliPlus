@@ -21,6 +21,7 @@ import 'package:PiliPlus/common/widgets/simple_app_bar.dart';
 import 'package:PiliPlus/common/widgets/sliver/video_header.dart';
 import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_transition.dart';
+import 'package:PiliPlus/harmony_adapt/orientation/orientation_policy.dart';
 import 'package:PiliPlus/harmony_adapt/window/window_facts.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
@@ -1228,25 +1229,47 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
-  Widget get childWhenDisabledAlmostSquare => Obx(() {
-    final isFullScreen = _layoutFullScreen;
-    return SimpleScaffold(
-      appBar: removeAppBar(isFullScreen)
-          ? null
-          : AppBar(
-              backgroundColor: Colors.black,
-              automaticallyImplyLeading: false,
-              toolbarHeight: isFullScreen ? 0 : (_fixedTopInset ?? padding.top),
-              primary: false,
-            ),
-      body: Padding(
-        padding: isFullScreen
-            ? EdgeInsets.zero
-            : padding.copyWith(top: 0, bottom: 0),
-        child: childWhenDisabledAlmostSquareInner(isFullScreen),
-      ),
-    );
-  });
+  Widget get childWhenDisabledAlmostSquare {
+    // 4:3 等竖屏走近方形布局的非方形平板，在锁关下从竖屏临时转横进入全屏后，
+    // 设备转回竖屏时同步退出全屏，与 childWhenDisabled 保持一致。
+    if (PlatformUtils.isMobile &&
+        OS.isHarmony &&
+        OrientationPolicy.isTempLandscapeFullScreen &&
+        !WindowFacts.isMiniWindow &&
+        !WindowFacts.isWindowMode &&
+        !WindowFacts.foldTransition.value &&
+        isPortrait &&
+        isFullScreen &&
+        _windowWasLandscapeInFullScreen &&
+        !videoDetailController.isVertical.value) {
+      final player = videoDetailController.plPlayerController;
+      if (!player.controlsLock.value && !player.foregroundResyncing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          player.triggerFullScreen(status: false, isManualFS: false);
+        });
+      }
+    }
+    return Obx(() {
+      final isFullScreen = _layoutFullScreen;
+      return SimpleScaffold(
+        appBar: removeAppBar(isFullScreen)
+            ? null
+            : AppBar(
+                backgroundColor: Colors.black,
+                automaticallyImplyLeading: false,
+                toolbarHeight:
+                    isFullScreen ? 0 : (_fixedTopInset ?? padding.top),
+                primary: false,
+              ),
+        body: Padding(
+          padding: isFullScreen
+              ? EdgeInsets.zero
+              : padding.copyWith(top: 0, bottom: 0),
+          child: childWhenDisabledAlmostSquareInner(isFullScreen),
+        ),
+      );
+    });
+  }
 
   Widget childWhenDisabledAlmostSquareInner(bool isFullScreen) {
     if (enableVerticalExpand) {

@@ -13,6 +13,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
+import 'package:PiliPlus/harmony_adapt/orientation/orientation_policy.dart';
 import 'package:PiliPlus/harmony_adapt/window/window_facts.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models/common/live/live_contribution_rank_type.dart';
@@ -278,20 +279,25 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   void _syncHarmonyFullScreen() {
     if (!OS.isHarmony ||
-        Pref.horizontalScreen ||
         WindowFacts.isWindowMode ||
-        WindowFacts.isFreeWindowMode) {
+        WindowFacts.isFreeWindowMode ||
+        WindowFacts.foldTransition.value) {
       return;
     }
+    final horizontalScreen = Pref.horizontalScreen;
     final enterFullScreen =
+        !horizontalScreen &&
         !isPortrait &&
         !isFullScreen &&
         !plPlayerController.suppressAutoFullScreen;
     final exitFullScreen =
+        (!horizontalScreen || OrientationPolicy.isTempLandscapeFullScreen) &&
         isPortrait &&
         isFullScreen &&
         _windowWasLandscapeInFullScreen &&
-        !plPlayerController.controlsLock.value;
+        !plPlayerController.controlsLock.value &&
+        !plPlayerController.foregroundResyncing &&
+        !liveController.isPortrait.value;
     if (!enterFullScreen && !exitFullScreen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
