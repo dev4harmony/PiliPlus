@@ -15,22 +15,29 @@
   </p>
 
   <p>Maintained by <a href="https://github.com/orgs/dev4harmony/teams/flutter-dev">dev4harmony/flutter-dev</a> · QQ Group: <strong>1106472996</strong></p>
+  <p>
+    <a href="#download--installation">Download &amp; Install</a> ·
+    <a href="#highlights">Highlights</a> ·
+    <a href="#build--development">Build &amp; Contributing</a>
+  </p>
 </div>
+
+> [!CAUTION]
+> **Read before opening an Issue or Pull Request:**
+> This repository focuses exclusively on **porting [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) to HarmonyOS / OpenHarmony** and syncing regularly with upstream. **It does not handle non-HarmonyOS platforms or add/alter platform-independent product features.**
+>
+> - Bugs reproducible only on HarmonyOS (not on Android or other platforms), or feature requests that rely on **HarmonyOS system / device-exclusive capabilities** → open an issue here
+> - General feature requests, UI/UX changes, cross-platform bugs, or Android / iOS / desktop issues → report upstream at **[bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues)**
+> - PRs for platform-independent features or upstream bugs → submit upstream first to avoid ongoing merge conflicts.
 
 ## Overview & Upstream Relationship
 
 The `ohos` branch of this repository (`dev4harmony/PiliPlus`) ports upstream [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) to HarmonyOS / OpenHarmony devices.
 
-| Repository | Role / Relationship |
-| --- | --- |
-| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus) (this repo, `ohos` branch) | **HarmonyOS port of PiliPlus**; bundle name `com.example.piliplus`, dedicated to HarmonyOS / OpenHarmony platform adaptation |
-| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **Product upstream**: provides core features, UI, and cross-platform implementation |
-
-> [!IMPORTANT]
-> This branch focuses exclusively on **porting PiliPlus to HarmonyOS** and syncing regularly with upstream:
->
-> - Almost all features, UI, and behaviors unrelated to the HarmonyOS platform are implemented upstream in [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus). This branch generally does not add platform-independent features or alter upstream behavior.
-> - For **Android / iOS / Windows / Linux / macOS** builds, please visit [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus).
+| Repository | Role / Relationship | What Belongs Here |
+| --- | --- | --- |
+| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus) (this repo, `ohos` branch) | **HarmonyOS port of PiliPlus**; bundle name `com.example.piliplus`, dedicated to HarmonyOS / OpenHarmony platform adaptation | **HarmonyOS-specific bugs**, **HarmonyOS-exclusive capability requests**, and **HarmonyOS adaptation PRs** only |
+| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **Product upstream**: provides core features, UI, and cross-platform implementation | General feature requests, UI/UX changes, cross-platform bugs, Android/iOS/desktop builds, and general PRs |
 
 ## Highlights
 
@@ -41,7 +48,8 @@ The `ohos` branch of this repository (`dev4harmony/PiliPlus`) ports upstream [bg
 - **Native system integration**: Supports system Picture-in-Picture (PiP), cross-device continuation, home screen service widgets, background audio playback & offline caching, and deep links (`bilibili://`, `bilibili.com`, `b23.tv`).
 - **Hardware composition optimization**: Includes Flutter engine rendering patches so video and WebView platform views can enter RenderService hardware composition whenever possible (see [tool/patches/README.md](tool/patches/README.md)).
 
-### Inherited Upstream PiliPlus Features
+<details>
+<summary><strong>Inherited Upstream PiliPlus Features (click to expand)</strong></summary>
 
 - **Full browsing & social features**: Recommendations, hot feeds, anime, live streams, courses, articles, and dynamics; rich-text & image comments, nested comment conversations and sorting, publishing/editing/reposting dynamics, private messages, polls, notes, batch management for favorites & watch later, plus incognito and guest modes.
 - **Playback & viewing experience**: Gesture controls for brightness/volume/seeking, long-press speed boost, thumbnail scrubbing previews, high-energy progress bar, hardware acceleration & super resolution, video/audio/decoder selection, SponsorBlock, anime intro/outro skipping, interactive videos, background audio playback, and DLNA casting.
@@ -49,6 +57,8 @@ The `ohos` branch of this repository (`dev4harmony/PiliPlus`) ports upstream [bg
 - **Accounts, caching & extras**: Multi-account switching, Cookie / SMS / Geetest login, offline caching & playback, GIF capture from videos, shopping post/comment blocking & blacklist filtering, and WebDAV settings backup/restore.
 
 For the full feature list, see upstream [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus).
+
+</details>
 
 ## Screenshots
 
@@ -67,16 +77,6 @@ For the full feature list, see upstream [bggRGjQaUbCoE/PiliPlus](https://github.
 - **System requirements**: HarmonyOS **6.0.2 (API 22)** or later.
 - **Installation note**: GitHub Releases distribute unsigned packages (`PiliPlus_ohos_<tag>_unsigned.hap`). Sign the package yourself before installing, or build and install locally via DevEco Studio.
 - **Community**: QQ Group **1106472996**.
-
-## Issue Reporting
-
-Please route issues to the right repository before opening a new one:
-
-- **HarmonyOS-specific issues** (reproducible only on the HarmonyOS build, not on upstream Android/desktop builds):
-  1. Check the [Issue board](https://github.com/users/qinshah/projects/1) and search [existing dev4harmony/PiliPlus issues](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue) first to avoid duplicates.
-  2. Verify you are on the latest release and rule out network, account, or local configuration issues.
-  3. Submit using the bug report template and include your app version, HarmonyOS version, device model, and error logs when possible.
-- **Platform-independent bugs or feature requests**: Please report them upstream at [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues).
 
 ## Build & Development
 
@@ -122,7 +122,10 @@ See [tool/patches/README.md](tool/patches/README.md) for technical details. The 
 
 ### Contributing
 
-Pull requests improving HarmonyOS adaptation and fixes are very welcome! Before contributing, please read [AGENT.md](AGENT.md) for the architecture and HarmonyOS adaptation layer boundaries, core platform invariants, upstream sync workflow, and dependency rules.
+Pull requests for **HarmonyOS platform adaptation, HarmonyOS-only bug fixes, and HarmonyOS-exclusive native capabilities** are very welcome! Before opening a PR:
+
+- **Check repository scope first**: Platform-independent features, general UI changes, and cross-platform bug fixes should be submitted upstream to [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) first. Keeping shared business logic aligned avoids recurring merge conflicts during upstream syncs.
+- **Follow repository guidelines**: Read [AGENT.md](AGENT.md) for the architecture and HarmonyOS adaptation layer boundaries, core platform invariants, upstream sync workflow, and dependency rules, and complete the PR template checklist.
 
 ## Disclaimer & License
 

@@ -15,22 +15,29 @@
   </p>
 
   <p>由 <a href="https://github.com/orgs/dev4harmony/teams/flutter-dev">dev4harmony/flutter-dev</a> 维护 · QQ 交流群：<strong>1106472996</strong></p>
+  <p>
+    <a href="#下载与安装">下载与安装</a> ·
+    <a href="#特性概览">特性概览</a> ·
+    <a href="#本地编译与参与开发">本地编译与贡献</a>
+  </p>
 </div>
+
+> [!CAUTION]
+> **提 Issue / PR 前请先阅读：**
+> 本仓库只负责将 **[bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)** 适配到 **HarmonyOS / OpenHarmony** 并定期同步上游更新，**不处理非鸿蒙平台问题，也不直接新增或修改通用产品功能**。
+>
+> - 仅能在鸿蒙版复现，在安卓等其他平台无法复现的 Bug，或**依赖鸿蒙系统 / 设备独有能力**的功能建议 → 留在本仓库反馈
+> - 通用产品功能建议、UI/交互改动、上游共有 Bug、Android / iOS / 桌面端问题 → 请前往产品上游 **[bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues)**
+> - 与鸿蒙平台无关的功能新增或通用 Bug 修复 PR → 请直接提交至上游仓库，避免造成长期合并冲突。
 
 ## 项目定位与上游关系
 
 本仓库（`dev4harmony/PiliPlus`）的 `ohos` 分支基于上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 进行 HarmonyOS / OpenHarmony 平台适配，提供适用于鸿蒙生态的 PiliPlus 客户端。
 
-| 项目 | 角色 / 关系 |
-| --- | --- |
-| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus)（本仓库 `ohos` 分支） | **PiliPlus 鸿蒙移植版**；包名 `com.example.piliplus`，负责 HarmonyOS / OpenHarmony 平台适配 |
-| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **产品上游**：提供应用功能、界面设计与跨平台核心实现 |
-
-> [!IMPORTANT]
-> 本分支只专注于**将 PiliPlus 适配到 HarmonyOS** 并定期同步上游更新：
->
-> - 几乎所有与鸿蒙平台无关的功能、交互行为与界面设计均由上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 实现，本分支一般不新增非平台相关的产品功能或改变上游特性。
-> - 如需 **Android / iOS / Windows / Linux / macOS** 版本，请前往上游仓库 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)。
+| 项目 | 角色 / 关系 | 应该在这里提什么 |
+| --- | --- | --- |
+| [dev4harmony/PiliPlus](https://github.com/dev4harmony/PiliPlus)（本仓库 `ohos` 分支） | **PiliPlus 鸿蒙移植版**；包名 `com.example.piliplus`，负责 HarmonyOS / OpenHarmony 平台适配 | 仅限**鸿蒙特有 Bug**、**鸿蒙独有系统能力建议**、**鸿蒙适配 PR** |
+| [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) | **产品上游**：提供应用功能、界面设计与跨平台核心实现 | 通用产品功能建议、UI/交互调整、上游共有 Bug、Android/iOS/桌面端版本与通用 PR |
 
 ## 特性概览
 
@@ -41,7 +48,8 @@
 - **原生系统能力**：支持系统画中画、跨设备接续、桌面服务卡片、后台音频播放与离线缓存、以及 `bilibili://` / `bilibili.com` / `b23.tv` 深度链接唤起。
 - **硬件合成优化**：配套 Flutter 引擎渲染补丁，使视频与网页平台视图尽可能走 RenderService 硬件合成（原理见 [tool/patches/README.md](tool/patches/README.md)）。
 
-### 继承自 PiliPlus 上游的核心特性
+<details>
+<summary><strong>继承自 PiliPlus 上游的核心特性（点击展开）</strong></summary>
 
 - **全场景内容与互动**：支持推荐、热门、番剧、直播、课堂、专栏与动态浏览；支持富文本与带图评论、楼中楼对话定位与排序、动态发布/编辑/转发、站内私信、投票、笔记、收藏夹与稍后再看多选管理，以及无痕模式与游客模式。
 - **播放与观影体验**：支持手势调节亮度/音量/进度、长按倍速、滑动缩略图预览、高能进度条、硬件加速与超分辨率、音画质与解码格式选择、SponsorBlock 空降助手、自动跳过番剧片头片尾、互动视频、后台听视频与 DLNA 投屏。
@@ -49,6 +57,8 @@
 - **账号、缓存与扩展能力**：支持多账号切换、Cookie / 短信 / 极验登录、离线缓存与播放、视频截取动图、屏蔽带货动态/评论与黑名单过滤，以及 WebDAV 备份/恢复设置。
 
 完整的产品功能列表请查阅上游仓库 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)。
+
+</details>
 
 ## 界面预览
 
@@ -67,16 +77,6 @@
 - **系统要求**：最低兼容 HarmonyOS **6.0.2（API 22）** 及以上版本。
 - **安装说明**：GitHub Releases 提供的为未签名安装包（`PiliPlus_ohos_<tag>_unsigned.hap`），需自行签名后安装，或通过 DevEco Studio 在本地编译安装。
 - **社区交流**：QQ 群 **1106472996**。
-
-## 提 Issue 注意事项
-
-在提交 Issue 前，请先按问题归属分流：
-
-- **鸿蒙版特有问题**（仅在 HarmonyOS 版本复现，上游 Android 等版本无此问题）：
-  1. 先查看 [Issues 看板](https://github.com/users/qinshah/projects/1) 并搜索 [dev4harmony/PiliPlus 历史 Issue](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue)，确认没有重复反馈。
-  2. 确认已更新至最新版本，并排除网络、账号或个人设置问题。
-  3. 通过本仓库的 Bug 反馈模板提交，尽量附上版本号、系统版本、设备型号及错误日志。
-- **与鸿蒙平台无关的问题或新功能建议**：请前往产品上游 [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues) 反馈。
 
 ## 本地编译与参与开发
 
@@ -122,7 +122,10 @@ powershell -ExecutionPolicy Bypass -File tool\apply_patches.ps1
 
 ### 贡献说明
 
-欢迎提交 PR 参与鸿蒙平台适配与问题修复！关于本仓库的架构与鸿蒙适配层边界、核心底座不变式、上游同步流程及依赖规则，请先阅读 [AGENT.md](AGENT.md)。
+欢迎提交 PR 参与**鸿蒙平台适配、鸿蒙专属 Bug 修复与鸿蒙独有系统能力增强**！提交前请注意：
+
+- **先确认 PR 归属**：与鸿蒙平台无关的通用功能新增、UI 改版或上游共有 Bug 修复，请直接提交至上游 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)，上游合入后本仓会定期同步，避免本仓与上游产生长期分叉与合并冲突。
+- **遵守本仓工程规范**：关于架构与鸿蒙适配层边界、核心底座不变式、上游同步流程及依赖规则，请先阅读 [AGENT.md](AGENT.md)，并在提交时完整填写 PR 模板中的自查清单。
 
 ## 免责声明与许可证
 

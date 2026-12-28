@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: "⬆️ 通用功能建议 / 非鸿蒙 Bug / 其他平台问题（前往产品上游）"
+    url: https://github.com/bggRGjQaUbCoE/PiliPlus/issues
+    about: "与鸿蒙平台无关的产品功能建议、UI/交互改动、上游共有 Bug，或 Android/iOS/桌面端问题，请前往上游仓库 bggRGjQaUbCoE/PiliPlus 反馈。"
+  - name: "📋 查看 Issues 进度看板"
+    url: https://github.com/users/qinshah/projects/1
+    about: "提 Issue 前可先在项目看板查看已知问题与处理进度，避免重复提交。"
+  - name: "💬 安装签名说明与 QQ 交流群（1106472996）"
+    url: https://github.com/dev4harmony/PiliPlus#下载与安装
+    about: "使用咨询、未签名 HAP 安装说明或日常交流，请查看下载与安装说明或加入 QQ 群 1106472996。"

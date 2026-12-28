@@ -1,24 +1,30 @@
-name: 鸿蒙版Bug 反馈
-description: 描述你所遇到的bug
+name: "🐛 鸿蒙版 Bug 反馈"
+description: "仅反馈 HarmonyOS / OpenHarmony 版本特有的异常（上游共有 Bug 或其他平台问题请前往上游）"
 labels: ["bug"]
 title: "[Bug] "
 body:
+  - type: markdown
+    attributes:
+      value: |
+        > **提 Bug 前请确认归属：**
+        > - ✅ **本仓库处理**：仅能在鸿蒙版复现、在安卓等其他平台无法复现的崩溃/白屏/黑屏/音画异常；手机/平板/折叠屏/阔折叠/2in1 窗口与方向异常；系统画中画、跨设备接续、桌面服务卡片、智感旋转/握持、HDS 原生栏、HDR、深度链接或离线导出异常等。
+        > - ❌ **请前往 [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues)**：上游 Android/桌面版同样存在的 Bug、B 站接口变动或通用显示逻辑异常、通用功能建议、非鸿蒙平台问题。
+        > - ❌ **不受理**：未更新到最新版、未搜索历史 Issue 的重复反馈，或缺少版本/设备/复现信息的空白反馈。
+
   - type: checkboxes
     id: checklist
     attributes:
       label: 检查清单
       options:
-        - label: 这是此鸿蒙版上出现的Bug，上游(如安卓版本)无此Bug
+        - label: "这是仅在鸿蒙版出现的 Bug，在安卓等其他平台无法复现（已确认或已在 [上游 Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues?q=is%3Aissue) 排查）"
           required: true
-        - label: 搜索了 [历史 issue](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue) ，并未发现相同问题
+        - label: "已查看 [Issues 看板](https://github.com/users/qinshah/projects/1) 并搜索 [本仓库历史 Issue](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue)，确认未发现相同问题"
           required: true
-        - label: 正在使用最新版本。
+        - label: "正在使用本仓库最新 Release 版本"
           required: true
-        - label: 已排除网络问题
+        - label: "已排除网络波动、B 站账号风控/地区限制及个人设置问题"
           required: true
-        - label: 已排除账号问题
-          required: true
-        - label: 已排除设置问题
+        - label: "已填写明确的标题（而非仅保留默认的 `[Bug]`）"
           required: true
 
   - type: checkboxes
@@ -29,11 +35,20 @@ body:
         - label: self-assign
           required: false
 
+  - type: input
+    id: environment
+    attributes:
+      label: 环境信息（版本号 / 系统版本 / 设备型号）
+      description: "请提供 App 版本号、HarmonyOS 版本及设备型号（如手机、平板、折叠屏或 2in1）。"
+      placeholder: "例如：PiliPlus 2.2.2-ohos / HarmonyOS 6.0.2 / Mate 70 Pro（或平板 / 折叠屏 / 2in1）"
+    validations:
+      required: true
+
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤
-      description: 请提供复现该问题所需的具体步骤。
+      description: "请提供复现该问题所需的具体步骤。"
     validations:
       required: true
 
@@ -41,7 +56,7 @@ body:
     id: expected
     attributes:
       label: 预期行为
-      description: 请描述你期望的正确行为或结果。
+      description: "请描述你期望的正确行为或结果。"
     validations:
       required: true
 
@@ -49,23 +64,19 @@ body:
     id: actual
     attributes:
       label: 实际行为
-      description: 请描述实际的行为或结果。
+      description: "请描述实际观察到的异常行为或结果。"
     validations:
       required: true
 
   - type: textarea
-    id: version
-    attributes:
-      label: (可选)版本号
-
-  - type: textarea
     id: log
     attributes:
-      label: (可选)错误日志
-      description: 请提供设置->关于->错误日志中的内容，粘贴在下方代码框中。如果没有，请提供您的app版本号、系统版本、设备型号等相关信息。
+      label: (可选) 错误日志
+      description: "请粘贴「设置 -> 关于 -> 错误日志」中的内容。"
+      render: text
 
   - type: textarea
     id: info
     attributes:
-      label: (可选)相关信息
-      description: 请补充截图、录屏、BV号等其他有助于解决问题的信息。
+      label: (可选) 相关信息
+      description: "请补充截图、录屏、BV 号或其他有助于定位问题的信息。"

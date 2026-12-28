@@ -1,0 +1,54 @@
+name: "✨ 鸿蒙独有功能建议"
+description: "仅提交依赖 HarmonyOS 系统能力或鸿蒙设备独有形态的适配建议（通用功能建议请前往上游）"
+labels: ["enhancement"]
+title: "[FR] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **重要提示：本仓库只负责将 PiliPlus 适配到鸿蒙，不直接新增或修改与平台无关的通用产品功能！**
+        > - ✅ **本仓库会评估**：依赖鸿蒙系统 API 或鸿蒙硬件独有形态的能力，例如 **碰一碰分享/互传**、**智感旋转/智感握持联动（如 #215）**、**跨设备接续扩展**、**HDS 沉浸光感适配**、**桌面服务卡片增强**、**折叠屏/阔折叠/2in1 专属形态适配**等。
+        > - ❌ **请前往 [bggRGjQaUbCoE/PiliPlus Issues](https://github.com/bggRGjQaUbCoE/PiliPlus/issues)**：与操作系统无关的通用功能或 UI/交互改版（如首页卡片样式、侧滑交互修改、弹幕/过滤规则、播放器通用按钮、多线程下载等，或任何 Android/桌面端同样适用的需求）。
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 检查清单
+      options:
+        - label: "我已确认该建议依赖 HarmonyOS 系统能力或鸿蒙设备独有形态，而非通用产品/UI 需求"
+          required: true
+        - label: "已查看 [Issues 看板](https://github.com/users/qinshah/projects/1) 并搜索 [本仓库历史 Issue](https://github.com/dev4harmony/PiliPlus/issues?q=is%3Aissue)，确认未发现相同建议"
+          required: true
+        - label: "正在使用最新版本，且应用设置中目前没有该功能"
+          required: true
+
+  - type: checkboxes
+    id: assign
+    attributes:
+      label: Assign
+      options:
+        - label: self-assign
+          required: false
+
+  - type: input
+    id: harmony_capability
+    attributes:
+      label: 关联的鸿蒙系统能力或设备形态
+      description: "请说明该建议具体依赖哪项鸿蒙原生能力或设备形态，以及为什么无法由上游跨平台通用实现。"
+      placeholder: "例如：HarmonyShare 碰一碰互传 / 智感握持 / 阔折叠外屏 / 2in1 自由窗口 / 桌面服务卡片"
+    validations:
+      required: true
+
+  - type: textarea
+    id: desc
+    attributes:
+      label: 功能描述
+      description: "请清晰描述你期望的使用场景与交互体验。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: (可选) 参考实现或补充信息
+      description: "如有官方应用参考效果、HarmonyOS SDK 文档链接或实现思路，欢迎补充。"
