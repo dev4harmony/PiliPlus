@@ -553,7 +553,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     isShowing = true;
-    if (OS.isHarmony) setState(() {});
+    if (OS.isHarmony) {
+      // 布局参数未变时 VideoLayoutBuilder 会跳过重建，返回后仍需同步全屏。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !isShowing ||
+            videoDetailController.plPlayerController.isPipMode) {
+          return;
+        }
+        final layoutType = _layoutType;
+        if (layoutType == null) return;
+        _syncHarmonyAutoFullScreen(layoutType);
+        // 同步过程中排入的帧尾回调需要下一帧执行。
+        WidgetsBinding.instance.ensureVisualUpdate();
+      });
+    }
 
     WidgetsBinding.instance.addObserver(this);
 
@@ -1125,7 +1139,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   late ThemeData theme;
   ColorScheme get colorScheme => theme.colorScheme;
-  late bool isPortrait;
+  VideoLayoutType? _layoutType;
+  bool get isPortrait => _layoutType == .V;
   bool isWindowMode = false;
   late EdgeInsets padding;
 
@@ -1137,7 +1152,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final maxHeight = layoutInfo.maxHeight;
     final layoutType = layoutInfo.layoutType;
 
-    isPortrait = layoutType == .V;
+    _layoutType = layoutType;
     _windowIsPortrait = maxHeight >= maxWidth;
     isWindowMode =
         MaxScreenSize.isWindowMode(
