@@ -26,6 +26,7 @@ import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:collection/collection.dart';
@@ -221,7 +222,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
                   controller: _titleEditCtr,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: theme.bold),
                   decoration: InputDecoration(
                     hintText: '标题，选填20字',
                     isDense: true,
@@ -232,7 +233,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                       borderSide: BorderSide.none,
                     ),
                     hintStyle: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: theme.bold,
                       color: theme.colorScheme.outline.withValues(alpha: 0.7),
                     ),
                   ),
@@ -347,7 +348,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         Center(
           child: Text(
             _isEdit ? '编辑动态' : '发布动态',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 15, fontWeight: theme.bold),
           ),
         ),
         Align(

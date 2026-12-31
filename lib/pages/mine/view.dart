@@ -233,7 +233,7 @@ class _MediaPageState extends CommonPageState<MinePage>
   Widget _buildUserInfo() {
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
-      fontWeight: FontWeight.bold,
+      fontWeight: theme.bold,
     );
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
@@ -244,7 +244,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
-      fontWeight: FontWeight.bold,
+      fontWeight: theme.bold,
       color: secondary,
     );
     return Obx(() {
@@ -547,7 +547,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                 children: [
                   TextSpan(
                     text: '${tab.label}  ',
-                    style: const TextStyle(fontSize: 16, fontWeight: .bold),
+                    style: TextStyle(fontSize: 16, fontWeight: theme.bold),
                   ),
                   if (tabCtr.count != null)
                     TextSpan(

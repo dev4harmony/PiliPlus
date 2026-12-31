@@ -98,6 +98,7 @@ abstract class HarmonyContinuation {
       epId: map['epid'],
       seasonId: map['seasonId'],
       pgcType: map['pgcType'],
+      dimension: null, // 接续快照不含尺寸，取流后由播放页更新。
       progress: progress != null && progress > 0 ? progress : null,
       extraArguments: {
         // 接续是用户明确的“继续观看”动作，播放/暂停状态原样迁移，

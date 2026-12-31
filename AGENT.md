@@ -32,8 +32,8 @@
 
 | 项 | 当前值 | 说明 |
 | --- | --- | --- |
-| 已同步上游基线 | `tag: 2.2.2-pre2`（`20f6f0228`） | 双父合并（从 `217fb54f5` 推进 71 个上游提交） |
-| 下轮同步起点 | `20f6f0228..<upstream>/main` | `<upstream>` 指向上游 `bggRGjQaUbCoE/PiliPlus`；保留第二父提交后，增量从 `20f6f0228` 起算 |
+| 已同步上游基线 | `tag: 2.2.2-pre3`（`948adfe5b`） | 以鸿蒙 `4f9be5566`（含 PR #238）为第一父提交，合并自 `20f6f0228` 起的 39 个上游提交 |
+| 下轮同步起点 | `948adfe5b..upstream-bgg/main` | `upstream-bgg` 指向产品上游 `bggRGjQaUbCoE/PiliPlus` |
 | 应用包名 | `com.example.piliplus` | 定义于 `ohos/AppScope/app.json5` |
 
 ### 1.3 构建环境
@@ -41,7 +41,7 @@
 | 项 | 值 |
 | --- | --- |
 | 鸿蒙 Flutter SDK | `CPF-Flutter/flutter_flutter` 分支 `oh-3.47.9-dev`（Dart `3.13.x` / Flutter `3.47.9+ohos-*`） |
-| `pubspec.yaml` 环境约束 | `sdk: ">=3.13.0"`、`flutter: ">=3.47.7"`（注：仓库内 `.fvmrc` 仍残留 `3.44.9`，以 `pubspec.yaml` 为准） |
+| `pubspec.yaml` 环境约束 | `sdk: ">=3.13.0"`、`flutter: ">=3.47.7"`。`.fvmrc` 标记 `3.47.9`，构建 HAP 须使用上述鸿蒙分支 |
 | CI Workflows | `.github/workflows/pr_check.yml`（PR 静态检查/构建）、`.github/workflows/release.yml`（打 tag 自动发布） |
 | 代码规范 | 见 `analysis_options.yaml`：启用 `trailing_commas: preserve`、`always_use_package_imports`、`always_declare_return_types`，`lib/grpc/bilibili/**` 与 `lib/**/*.g.dart` 排除分析 |
 
@@ -109,6 +109,7 @@ lib/utils/{screenshot,image_memory_cleaner}.dart
 - **Pura X 系列折叠屏特殊语义**：大折叠 / 阔折叠的 `FoldDisplayMode` 中内屏是 `FULL`、外屏是 `MAIN`（小折叠才是内屏 `MAIN`、外屏 `SUB`），必须结合 `FoldStatus` 把「`MAIN` + 非展开态」按外屏处理；退出横屏全屏需发一次临时转竖屏并等窗口真正回到竖屏后再切非全屏布局。
 - **横屏适配模式与设置页**：横屏适配支持自适应 / 强制启用 / 强制禁用（自适应按设备形态与折叠状态实时判定），`FabSideGate.landscapeAdapt`（`lib/common/widgets/scaffold/side_fab_layout.dart`）必须实时读取而不能缓存启动旧值；鸿蒙设置页保持隐藏「默认全屏方向」「倾斜角度阈值」等不适用项，并保留「鸿蒙特色功能」（含「智感旋转」「应用接续」锁定说明项）。
 - **`pl_player/utils/fullscreen.dart`**：保留鸿蒙 content-fullscreen 分支与退出全屏超时保护，不直接覆盖为上游纯桌面 `WindowController` 实现。
+- **多播放页共用播放器**：保留 PR #238 的页面可见性、自动全屏定时器取消、帧后复核和返回页按真实窗口方向重算。取流回调与播放器队列通过 `VideoDetailController._canUpdatePlayer` 检查页面和 `playOwner`，被覆盖的页面只能更新自身的尺寸和地址，不能改写当前视频方向或切换全屏。离线首帧在注册 `playOwner` 前同步解析。
 
 ### 3.2 HDR 输出与播放器重建队列
 

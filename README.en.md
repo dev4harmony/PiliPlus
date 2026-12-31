@@ -86,7 +86,7 @@ Please route issues to the right repository before opening a new one:
 ### 1. Set Up Environment
 
 1. Install DevEco Studio and the HarmonyOS SDK (API 26.0.0).
-2. Set up the HarmonyOS Flutter **3.47.7** toolchain (Dart `>=3.13.0`); see [CPF-Flutter/flutter_flutter (`oh-3.47.9-dev`)](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev).
+2. Use the [`oh-3.47.9-dev` branch of CPF-Flutter/flutter_flutter](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev). Run `flutter --version` to confirm HarmonyOS Flutter **3.47.9** and Dart `>=3.13.0`.
 
 ### 2. Precache Artifacts & Apply Rendering Patches
 

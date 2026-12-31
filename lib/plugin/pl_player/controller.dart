@@ -979,6 +979,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? seasonId,
     int? pgcType,
     VideoType? videoType,
+    bool Function()? isSourceCurrent,
     VoidCallback? onInit,
     Volume? volume,
     bool autoFullScreenFlag = false,
@@ -1003,6 +1004,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         seasonId: seasonId,
         pgcType: pgcType,
         videoType: videoType,
+        isSourceCurrent: isSourceCurrent,
         onInit: onInit,
         volume: volume,
         autoFullScreenFlag: autoFullScreenFlag,
@@ -1032,12 +1034,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? seasonId,
     int? pgcType,
     VideoType? videoType,
+    bool Function()? isSourceCurrent,
     VoidCallback? onInit,
     Volume? volume,
     bool autoFullScreenFlag = false,
     // 当前片源画质，用于判断是否需要按 HDR 输出
     VideoQuality? quality,
   }) async {
+    // 排队或异步创建播放器时，视频页可能已被覆盖。
+    if (isSourceCurrent?.call() == false) return;
     try {
       _processing = true;
       _dataSourceLoadSeq++;
@@ -1107,12 +1112,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       dataStatus.value = .loaded;
 
+      if (isSourceCurrent?.call() == false) return;
       if (autoFullScreenFlag && autoEnterFullScreen) {
         triggerFullScreen(status: true);
       }
 
-      await _initializePlayer();
-      onInit?.call();
+      await _initializePlayer(isSourceCurrent);
+      if (isSourceCurrent?.call() != false) onInit?.call();
     } catch (err, stackTrace) {
       dataStatus.value = DataStatus.error;
       if (kDebugMode) {
@@ -1398,7 +1404,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   // 开始播放
-  Future<void> _initializePlayer() async {
+  Future<void> _initializePlayer(bool Function()? isSourceCurrent) async {
     if (_instance == null) return;
     // 设置倍速
     if (_videoPlayerController != null) {
@@ -1410,7 +1416,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _initVideoFit();
 
     // 自动播放
-    if (_autoPlay) {
+    if (_autoPlay && isSourceCurrent?.call() != false) {
       playIfExists();
     }
   }
@@ -2277,9 +2283,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
-  bool get isCompleted =>
-      videoPlayerController!.state.completed ||
-      durationInMilliseconds - positionInMilliseconds <= 50;
+  bool get isCompleted {
+    // The overlay can rebuild before the native player exists or after disposal.
+    final player = _videoPlayerController;
+    if (player == null || playerDisposed) return false;
+    return player.state.completed ||
+        (durationInMilliseconds > 0 &&
+            durationInMilliseconds - player.state.position.inMilliseconds <=
+                50);
+  }
 
   void toggleDanmaku() {
     final newVal = !enableShowDanmakuAdaptive.value;
@@ -2296,11 +2308,21 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
+    final player = _videoPlayerController;
+    if (player == null || playerDisposed) return;
     if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      videoPlayerController!.play();
+      final loadSeq = _dataSourceLoadSeq;
+      await seekTo(Duration.zero);
+      if (_videoPlayerController != player ||
+          _dataSourceLoadSeq != loadSeq ||
+          playerDisposed) {
+        return;
+      }
+      await play(hideControls: false);
+    } else if (player.state.playing) {
+      await pause();
     } else {
-      videoPlayerController!.playOrPause();
+      await play(hideControls: false);
     }
   }
 

@@ -86,7 +86,7 @@
 ### 1. 配置环境
 
 1. 安装配套的 DevEco Studio 与 HarmonyOS SDK（API 26.0.0）。
-2. 配置鸿蒙 Flutter **3.47.7** 环境（Dart `>=3.13.0`），参考 [CPF-Flutter/flutter_flutter (`oh-3.47.9-dev`)](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev)。
+2. 使用 [CPF-Flutter/flutter_flutter 的 `oh-3.47.9-dev` 分支](https://gitcode.com/CPF-Flutter/flutter_flutter/tree/oh-3.47.9-dev) 构建。运行 `flutter --version`，确认使用鸿蒙 Flutter **3.47.9** 和 Dart `>=3.13.0`。
 
 ### 2. 预拉取产物并应用鸿蒙渲染补丁
 

@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:material_ui/material_ui.dart' hide TextField;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -267,7 +268,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel> {
             const SizedBox(width: 16),
             Text(
               widget.rid != null ? '分享至动态' : '转发动态',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(fontWeight: theme.bold),
             ),
             const Spacer(),
             TextButton(
@@ -315,10 +316,7 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel> {
               Center(
                 child: Text(
                   widget.rid != null ? '分享至动态' : '转发动态',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: theme.bold),
                 ),
               ),
               Align(

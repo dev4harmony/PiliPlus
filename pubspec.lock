@@ -463,10 +463,10 @@ packages:
     dependency: "direct main"
     description:
       name: dlna_dart
-      sha256: "9518eb36fa6b24eb1c237baa98c4c6d1a39e5a100b1a9d47651271ea7311413f"
+      sha256: "1d182adae1f4ccc666ee6838aa83a123cf5662da70d623cbe2c529355ded82e1"
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "0.1.2"
+    version: "0.1.4"
   dynamic_color:
     dependency: "direct main"
     description:

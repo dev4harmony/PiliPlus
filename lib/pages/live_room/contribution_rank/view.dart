@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/live_room/contribution_rank/controller.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart';
@@ -53,25 +54,21 @@ class _ContributionRankPanelState extends State<ContributionRankPanel>
   Widget build(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          height: 45,
-          child: TabBar(
-            controller: _tabController,
-            tabs: LiveContributionRankType.values
-                .map((e) => Tab(text: e.title))
-                .toList(),
-            dividerColor: Theme.of(
-              context,
-            ).colorScheme.outline.withValues(alpha: 0.3),
-            onTap: (index) {
-              if (!_tabController.indexIsChanging) {
-                Get.find<ContributionRankController>(
-                  tag:
-                      '${widget.roomId}${LiveContributionRankType.values[index].name}',
-                ).scrollController.animToTop();
-              }
-            },
-          ),
+        TabBar(
+          controller: _tabController,
+          tabs: LiveContributionRankType.values
+              .map((e) => Tab(height: 43, text: e.title))
+              .toList(),
+          dividerColor: Theme.of(context).colorScheme.outline
+              .withValues(alpha: 0.3),
+          onTap: (index) {
+            if (!_tabController.indexIsChanging) {
+              Get.find<ContributionRankController>(
+                tag:
+                    '${widget.roomId}${LiveContributionRankType.values[index].name}',
+              ).scrollController.animToTop();
+            }
+          },
         ),
         Expanded(
           child: tabBarView(
@@ -192,7 +189,7 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late final colorScheme = ColorScheme.of(context);
+    final theme = Theme.of(context);
     Widget child = Text(item.name!);
     if (item.uinfoMedal case final uinfoMedal?) {
       try {
@@ -228,8 +225,11 @@ class _Item extends StatelessWidget {
                   textAlign: TextAlign.center,
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: ColourUtils.index2Color(index, colorScheme.outline),
+                    fontWeight: theme.bold,
+                    color: ColourUtils.index2Color(
+                      index,
+                      theme.colorScheme.outline,
+                    ),
                     fontSize: 16,
                     fontStyle: FontStyle.italic,
                   ),
@@ -246,7 +246,7 @@ class _Item extends StatelessWidget {
             if (showScore)
               Text(
                 item.score.toString(),
-                style: TextStyle(color: colorScheme.outline),
+                style: TextStyle(color: theme.colorScheme.outline),
               ),
           ],
         ),

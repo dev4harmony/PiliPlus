@@ -6,6 +6,23 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 
+class ThemeExt extends ThemeExtension<ThemeExt> {
+  final FontWeight bold;
+
+  const ThemeExt({this.bold = .bold});
+
+  @override
+  ThemeExt copyWith({FontWeight? bold}) {
+    return ThemeExt(bold: bold ?? this.bold);
+  }
+
+  @override
+  ThemeExt lerp(ThemeExtension<ThemeExt>? other, double t) {
+    if (other is! ThemeExt || other.bold == bold) return this;
+    return ThemeExt(bold: FontWeight.lerp(bold, other.bold, t)!);
+  }
+}
+
 abstract final class ThemeUtils {
   static late ThemeData lightTheme;
 
@@ -57,6 +74,9 @@ abstract final class ThemeUtils {
     );
     final theme = ThemeData(
       useMaterial3: true,
+      extensions: [
+        fontWeight == .normal ? const ThemeExt() : ThemeExt(bold: fontWeight),
+      ],
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       textTheme: TextTheme(

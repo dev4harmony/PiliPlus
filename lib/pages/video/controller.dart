@@ -96,6 +96,14 @@ class VideoDetailController extends GetxController
   int? pgcType;
   late final String heroTag;
   late final RxString cover;
+  bool isShowing = true;
+
+  // 路由退出到销毁之间仍可能收到取流结果。被覆盖的页面可以缓存结果，
+  // 但不能修改当前页面共用的播放器、方向或全屏状态。
+  bool _canUpdatePlayer() {
+    final owner = PlPlayerController.playOwner?.tag;
+    return isShowing && !isClosed && (owner == null || owner == heroTag);
+  }
 
   // 视频类型 默认投稿视频
   late final VideoType videoType;
@@ -269,10 +277,15 @@ class VideoDetailController extends GetxController
       final newRatio = layoutInfo.ratio;
       final newIsVertical = layoutInfo.isVertical;
       verticalLayout = layoutInfo.verticalLayout;
-      // 尺寸解析后同步播放器方向标志与真实方向一致。
-      plPlayerController.isVertical = newIsVertical;
       final needsRefresh = ratio != newRatio;
       ratio = newRatio;
+
+      // 离线首帧在 onInit 同步解析，此时还没有注册本页的 playOwner。
+      if (!isFileSource && !_canUpdatePlayer()) {
+        isVertical.value = newIsVertical;
+        return;
+      }
+      plPlayerController.isVertical = newIsVertical;
 
       if (_nestedScrollController?.hasClients != true) {
         if (isVertical.rawValue != newIsVertical) {
@@ -809,7 +822,10 @@ class VideoDetailController extends GetxController
   void _applyNetworkScope() {
     _pendingNetworkReselect = false;
     // 可能是取流结束后补做的，其间播放器有可能已被叠加上来的页面接管
-    if (!identical(plPlayerController.sourceOwner, this)) return;
+    if (!_canUpdatePlayer() ||
+        !identical(plPlayerController.sourceOwner, this)) {
+      return;
+    }
     // durl / flv 兜底源没有可切换的流，等下次重新取流时再按新档位生效
     if (data.dash?.video?.isNotEmpty != true) return;
 
@@ -826,6 +842,8 @@ class VideoDetailController extends GetxController
   }
 
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
+    if (!_canUpdatePlayer()) return null;
+
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
             (isFileSource
@@ -842,6 +860,7 @@ class VideoDetailController extends GetxController
     bool? autoplay,
     bool autoFullScreenFlag = false,
   }) async {
+    if (!_canUpdatePlayer()) return;
     plPlayerController.sourceOwner = this;
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
@@ -863,6 +882,7 @@ class VideoDetailController extends GetxController
       seasonId: isUgc ? null : seasonId,
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
+      isSourceCurrent: _canUpdatePlayer,
       onInit: () {
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
@@ -874,7 +894,7 @@ class VideoDetailController extends GetxController
       quality: currentVideoQa.value,
     );
 
-    if (isClosed) return;
+    if (!_canUpdatePlayer()) return;
 
     if (plPlayerController.enableBlock) {
       initSkip();
@@ -983,10 +1003,12 @@ class VideoDetailController extends GetxController
     }
 
     final result = await _getVideoUrl(VideoQuality.hdrVivid.code);
+    if (isClosed) return;
 
     if (result case Success(:final response)) {
       data = response;
       if (data.dash != null) await _supplementVideoQualities();
+      if (isClosed) return;
 
       languages.value = data.language?.items;
       currLang.value = data.curLanguage;
@@ -1009,7 +1031,7 @@ class VideoDetailController extends GetxController
         }
       }
 
-      if (data.acceptDesc?.contains('试看') == true) {
+      if (_canUpdatePlayer() && data.acceptDesc?.contains('试看') == true) {
         SmartDialog.showToast(
           '该视频为专属视频，仅提供试看',
           displayTime: const Duration(seconds: 3),
@@ -1050,9 +1072,10 @@ class VideoDetailController extends GetxController
           await initPlayerIfNeeded(autoFullScreenFlag);
           return;
         } else {
-          SmartDialog.showToast('视频资源不存在');
           _autoPlay.value = false;
           videoState.value = false;
+          if (!_canUpdatePlayer()) return;
+          SmartDialog.showToast('视频资源不存在');
           if (plPlayerController.isFullScreen.value) {
             plPlayerController.triggerFullScreen(status: false);
           }
@@ -1105,11 +1128,11 @@ class VideoDetailController extends GetxController
       if (!fromReset) {
         _autoPlay.value = false;
         videoState.value = false;
-        if (plPlayerController.isFullScreen.value) {
+        if (_canUpdatePlayer() && plPlayerController.isFullScreen.value) {
           plPlayerController.triggerFullScreen(status: false);
         }
       }
-      result.toast();
+      if (_canUpdatePlayer()) result.toast();
     }
   }
 

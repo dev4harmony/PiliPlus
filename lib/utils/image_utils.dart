@@ -211,8 +211,10 @@ abstract final class ImageUtils {
     caseSensitive: false,
   );
   static String thumbnailUrl(String? src, {int quality = 1}) {
-    if (src != null && quality != 100) {
-      quality = math.max(quality, GlobalData().imgQuality);
+    if (src == null) return '';
+
+    quality = math.max(quality, GlobalData().imgQuality);
+    if (quality != 100) {
       bool hasMatch = false;
       src = src.splitMapJoin(
         _thumbRegex,
@@ -238,37 +240,20 @@ abstract final class ImageUtils {
     int? expectedHeight, [
     int maxQuality = 1,
   ]) {
-    if (src != null &&
-        (expectedWidth != null ||
-            expectedHeight != null ||
-            maxQuality != 100)) {
-      // 确定质量
-      int finalQuality = maxQuality;
-      if (maxQuality != 100) {
-        finalQuality = math.max(maxQuality, GlobalData().imgQuality);
-      }
-      // 构建参数字符串
-      List<String> params = [];
-      if (expectedWidth != null) params.add('${expectedWidth}w');
-      if (expectedHeight != null) params.add('${expectedHeight}h');
-      if (maxQuality != 100) params.add('${finalQuality}q');
-      String paramsStr = params.join('_'); // 可能为空，但如果进入处理块则至少有一个参数
-
-      bool hasMatch = false;
-      src = src.splitMapJoin(
-        _thumbRegex,
-        onMatch: (match) {
-          hasMatch = true;
-          String suffix = match.group(3) ?? '.webp';
-          return '@$paramsStr$suffix';
-        },
-        onNonMatch: (str) => str,
-      );
-      if (!hasMatch) {
-        src += '@$paramsStr.webp';
-      }
+    if (src == null) return '';
+    if (expectedWidth == null && expectedHeight == null) {
+      return thumbnailUrl(src, quality: maxQuality);
     }
-    return src.http2https;
+    final quality = math.max(maxQuality, GlobalData().imgQuality);
+    final params = [
+      if (expectedWidth != null) '${expectedWidth}w',
+      if (expectedHeight != null) '${expectedHeight}h',
+      if (quality != 100) '${quality}q',
+    ].join('_');
+    final match = _thumbRegex.firstMatch(src);
+    final base = match == null ? src : src.substring(0, match.start);
+    final suffix = match?.group(3) ?? '.webp';
+    return '$base@$params$suffix'.http2https;
   }
 
   static Future<SaveResult?> saveByteImg({
