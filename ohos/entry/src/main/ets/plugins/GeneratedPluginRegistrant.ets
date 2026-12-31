@@ -17,7 +17,7 @@ import ImageCropperPlugin from 'image_cropper';
 import FlutterVolumeControllerPlugin from 'flutter_volume_controller';
 import InAppWebViewFlutterPlugin from 'flutter_inappwebview_ohos';
 import FloatingPlugin from 'floating';
-import FilePickerPlugin from 'file_picker_ohos';
+import FilePickerPlugin from 'file_picker';
 import DeviceInfoPlusOhosPlugin from 'device_info_plus';
 import ConnectivityPlusOhosPlugin from 'connectivity_plus_ohos';
 import BatteryPlusPlugin from 'battery_plus';

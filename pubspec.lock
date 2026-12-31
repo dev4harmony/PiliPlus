@@ -543,16 +543,9 @@ packages:
   file_picker:
     dependency: "direct main"
     description:
-      path: "packages/file_picker"
-      relative: true
-    source: path
-    version: "12.3.0"
-  file_picker_ohos:
-    dependency: transitive
-    description:
       path: "."
-      ref: "br_v12.3.0"
-      resolved-ref: "2084fe3c77c37914e47b9724de9b7570b673a03c"
+      ref: "br_v12.3.0_file_picker"
+      resolved-ref: f6d6e28d52fefc07e2bc6364a247690dbd41e0a4
       url: "https://gitcode.com/hellozeronick/fluttertpc_file_picker.git"
     source: git
     version: "12.3.0"
