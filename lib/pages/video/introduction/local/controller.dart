@@ -102,6 +102,7 @@ class LocalIntroController extends CommonIntroController {
     int index, {
     BiliDownloadEntryInfo? entry,
   }) {
+    if (!videoDetailCtr.canControlPlayback) return;
     entry ??= list[index];
     videoDetailCtr
       ..onReset()

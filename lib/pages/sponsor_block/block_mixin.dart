@@ -39,6 +39,8 @@ mixin BlockMixin on GetxController {
   int? _lastBlockPos;
   BlockConfigMixin get blockConfig;
   StreamSubscription<Duration>? _blockListener;
+  int _blockRevision = 0;
+  int _listenerRevision = 0;
   StreamSubscription<Duration>? get blockListener => _blockListener;
   late final List<SegmentModel> _segmentList = <SegmentModel>[];
   late final RxList<Segment> segmentProgressList = <Segment>[].obs;
@@ -65,7 +67,9 @@ mixin BlockMixin on GetxController {
   }) async {
     resetBlock();
 
+    final revision = _blockRevision;
     final result = await SponsorBlock.getSkipSegments(bvid: bvid, cid: cid);
+    if (revision != _blockRevision || isClosed) return;
     switch (result) {
       case Success<List<SegmentItemModel>>(:final response):
         handleSBData(response);
@@ -80,10 +84,18 @@ mixin BlockMixin on GetxController {
   Future<void> initSkip() async {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
-      _blockListener?.cancel();
-      await player?.stream.buffer.first;
-      if (isClosed) return;
-      _blockListener = player?.stream.position.listen(_onPosChanged);
+      cancelBlockListener();
+      final current = player;
+      if (current == null) return;
+      final revision = _listenerRevision;
+      // 等缓冲时可能切页、切集或重建播放器。流关闭时不再挂载进度监听。
+      await current.stream.buffer.take(1).drain<void>();
+      if (isClosed ||
+          revision != _listenerRevision ||
+          !identical(player, current)) {
+        return;
+      }
+      _blockListener = current.stream.position.listen(_onPosChanged);
     }
   }
 
@@ -437,6 +449,7 @@ mixin BlockMixin on GetxController {
   }
 
   void cancelBlockListener() {
+    _listenerRevision++;
     if (_blockListener != null) {
       _blockListener!.cancel();
       _blockListener = null;
@@ -444,6 +457,7 @@ mixin BlockMixin on GetxController {
   }
 
   void resetBlock() {
+    _blockRevision++;
     cancelBlockListener();
     _lastBlockPos = null;
     videoLabel?.value = '';

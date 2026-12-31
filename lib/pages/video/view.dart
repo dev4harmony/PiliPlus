@@ -256,6 +256,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   void positionListener(Duration position) {
+    if (!videoDetailController.canControlPlayback) return;
     videoDetailController.playedTime = position;
   }
 
@@ -324,6 +325,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
+    if (!videoDetailController.canControlPlayback) return;
     _overlayContext?.refresh();
 
     final positions = videoDetailController.nestedScrollController.positions;
@@ -375,7 +377,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         }
       }
 
-      if (exitFlag) {
+      if (exitFlag && isShowing) {
         if (autoExitFullscreen) {
           plPlayerController!.triggerFullScreen(status: false);
           if (plPlayerController!.controlsLock.value) {
@@ -385,7 +387,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           // 鸿蒙/安卓走 floating 插件查询画中画状态（上游用的是 JNI AndroidHelper）
           if (plPlayerController!.controlsLock.value &&
               ((!Platform.isAndroid && !OS.isHarmony) ||
-                  await Floating().pipStatus == PiPStatus.disabled)) {
+                  await Floating().pipStatus == PiPStatus.disabled) &&
+              mounted &&
+              isShowing &&
+              videoDetailController.canControlPlayback) {
             plPlayerController!.onLockControl(false);
           }
         }
@@ -400,6 +405,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   /// 未开启自动播放时触发播放
   Future<void>? handlePlay() {
+    if (!isShowing || !videoDetailController.canControlPlayback) return null;
     if (!videoDetailController.isFileSource) {
       if (videoDetailController.isQuerying) {
         if (kDebugMode) debugPrint('handlePlay: querying');
@@ -421,8 +427,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
     if (plPlayerController.preInitPlayer &&
-        !plPlayerController.playerDisposed &&
-        identical(plPlayerController.sourceOwner, videoDetailController)) {
+        videoDetailController.canReusePlayer) {
       if (plPlayerController.autoEnterFullScreen) {
         plPlayerController.triggerFullScreen();
       }
@@ -455,8 +460,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           !videoDetailController.setSystemBrightness) {
         ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
       }
-      PlPlayerController.setPlayCallBack(null);
     }
+    PlPlayerController.clearPlayCallBack(heroTag);
 
     if (!videoDetailController.isFileSource) {
       if (videoDetailController.isUgc) {
@@ -490,6 +495,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPop() {
     super.didPop();
     _leaveVideoPage();
+    PlPlayerController.clearPlayCallBack(heroTag);
   }
 
   void _leaveVideoPage() {
@@ -617,7 +623,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     } else if (videoDetailController.plPlayerController.preInitPlayer &&
         !videoDetailController.isQuerying &&
-        videoDetailController.videoUrl != null) {
+        (videoDetailController.isFileSource ||
+            videoDetailController.videoUrl != null)) {
       videoDetailController.playerInit();
     }
   }
@@ -964,9 +971,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         return;
       }
     }
+    if (!isShowing || !videoDetailController.canControlPlayback) return;
     if (plPlayerController?.processing == true) return;
-    if (plPlayerController?.playerDisposed != false ||
-        !identical(plPlayerController?.sourceOwner, videoDetailController) ||
+    if (plPlayerController == null ||
+        !videoDetailController.canReusePlayer ||
         videoDetailController.playedTime == null) {
       handlePlay();
     } else {

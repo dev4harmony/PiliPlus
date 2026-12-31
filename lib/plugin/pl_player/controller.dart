@@ -204,6 +204,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Duration? _lastValidPosition;
   bool _isRefreshingPlayer = false;
   int _dataSourceLoadSeq = 0;
+  int _playbackRevision = 0;
 
   Timer? _timer;
 
@@ -753,6 +754,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   static PlayOwner? get playOwner => _playOwner;
   static PlayCallback? _playCallBack;
 
+  // 返回动画结束才 dispose，此时下层页面可能已经重新注册了系统播控。
+  static void clearPlayCallBack(String tag) {
+    if (_playOwner?.tag == tag) setPlayCallBack(null);
+  }
+
   static Future<void>? playIfExists() {
     return _playCallBack?.call();
   }
@@ -960,6 +966,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 将初始化串行化，保证同一时刻只有一个 _setDataSource 在执行。
   Future<void> setDataSource(
     DataSource dataSource, {
+    required Object sourceOwner,
+    required bool Function() isSourceCurrent,
     bool isLive = false,
     bool autoplay = true,
     // 初始化播放位置
@@ -979,7 +987,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? seasonId,
     int? pgcType,
     VideoType? videoType,
-    bool Function()? isSourceCurrent,
     VoidCallback? onInit,
     Volume? volume,
     bool autoFullScreenFlag = false,
@@ -1004,6 +1011,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         seasonId: seasonId,
         pgcType: pgcType,
         videoType: videoType,
+        sourceOwner: sourceOwner,
         isSourceCurrent: isSourceCurrent,
         onInit: onInit,
         volume: volume,
@@ -1015,6 +1023,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   Future<void> _setDataSource(
     DataSource dataSource, {
+    required Object sourceOwner,
+    required bool Function() isSourceCurrent,
     bool isLive = false,
     bool autoplay = true,
     // 初始化播放位置
@@ -1034,7 +1044,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     int? seasonId,
     int? pgcType,
     VideoType? videoType,
-    bool Function()? isSourceCurrent,
     VoidCallback? onInit,
     Volume? volume,
     bool autoFullScreenFlag = false,
@@ -1042,10 +1051,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     VideoQuality? quality,
   }) async {
     // 排队或异步创建播放器时，视频页可能已被覆盖。
-    if (isSourceCurrent?.call() == false) return;
+    if (!isSourceCurrent() || _playerCount == 0) return;
     try {
       _processing = true;
       _dataSourceLoadSeq++;
+      // 只有到达队头的任务才接管片源，避免排队时把上一页的 Player 当成自己的。
+      this.sourceOwner = sourceOwner;
       final isSameMedia =
           !isLive &&
           !this.isLive &&
@@ -1067,8 +1078,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       _autoPlay = autoplay;
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
-      // 初始化全屏方向
-      this.isVertical = isVertical ?? false;
+      // 后台播控切集不改变窗口方向，返回播放页时再同步。
+      if (isVertical != null) this.isVertical = isVertical;
       _aid = aid;
       _bvid = bvid;
       this.cid = cid;
@@ -1093,9 +1104,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         await pause(notify: false);
       }
 
-      if (_playerCount == 0) {
-        return;
-      }
+      if (_playerCount == 0 || !isSourceCurrent()) return;
       // 配置Player 音轨、字幕等等
       await _createVideoController(dataSource, seekTo, volume);
 
@@ -1107,25 +1116,26 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         return;
       }
 
+      if (!isSourceCurrent()) return;
       updateDuration(duration ?? _videoPlayerController!.state.duration);
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
       dataStatus.value = .loaded;
 
-      if (isSourceCurrent?.call() == false) return;
       if (autoFullScreenFlag && autoEnterFullScreen) {
         triggerFullScreen(status: true);
       }
 
       await _initializePlayer(isSourceCurrent);
-      if (isSourceCurrent?.call() != false) onInit?.call();
+      if (isSourceCurrent()) onInit?.call();
     } catch (err, stackTrace) {
-      dataStatus.value = DataStatus.error;
+      if (isSourceCurrent()) dataStatus.value = DataStatus.error;
       if (kDebugMode) {
         debugPrint(stackTrace.toString());
         debugPrint('plPlayer err:  $err');
       }
     } finally {
+      if (dataStatus.loading) dataStatus.value = .none;
       _processing = false;
     }
   }
@@ -1404,7 +1414,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   // 开始播放
-  Future<void> _initializePlayer(bool Function()? isSourceCurrent) async {
+  Future<void> _initializePlayer(bool Function() isSourceCurrent) async {
     if (_instance == null) return;
     // 设置倍速
     if (_videoPlayerController != null) {
@@ -1413,10 +1423,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         await setPlaybackSpeed(speed);
       }
     }
+    if (!isSourceCurrent()) return;
     _initVideoFit();
 
     // 自动播放
-    if (_autoPlay && isSourceCurrent?.call() != false) {
+    if (_autoPlay) {
       playIfExists();
     }
   }
@@ -2051,37 +2062,52 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
-    if (_playerCount == 0) return;
+    final player = _videoPlayerController;
+    if (_playerCount == 0 || player == null || playerDisposed) return;
+    // 重播 seek、抢音频焦点期间，暂停、换源或 HDR 重建都可能先完成。
+    final revision = ++_playbackRevision;
+    final source = _dataSourceLoadSeq;
+    bool isCurrent() =>
+        revision == _playbackRevision &&
+        source == _dataSourceLoadSeq &&
+        _playerCount > 0 &&
+        identical(_videoPlayerController, player) &&
+        !playerDisposed;
     _pauseRequestedByApp = false;
     // 播放时自动隐藏控制条
     controls = !hideControls;
     // repeat为true，将从头播放
     if (repeat) {
       await seekTo(Duration.zero);
+      if (!isCurrent()) return;
     }
 
     // 鸿蒙：被系统打断后 mpv 的音频渲染器已被暂停且 mpv 自身无感知，
     // 单纯解除暂停不会恢复。先重新激活音频会话抢回焦点（暂停其他 app 的
     // 音频），再用 ao-reload 重建音频输出，让新渲染器以新焦点启动。
     if (_audioInterrupted) {
-      _audioInterrupted = false;
       try {
         await audioSessionHandler?.setActive(true);
       } catch (_) {}
+      if (!isCurrent()) return;
+      _audioInterrupted = false;
       try {
-        await _videoPlayerController?.platform?.maybeAsNativePlayer.command(
+        await player.platform?.maybeAsNativePlayer.command(
           const ['ao-reload'],
         );
       } catch (_) {}
+      if (!isCurrent()) return;
     }
 
     try {
-      await _videoPlayerController?.play();
+      await player.play();
     } catch (e) {
       // 播放器可能在 seek/音频重建的 await 期间被销毁
       if (kDebugMode) debugPrint('play failed: $e');
+      return;
     }
 
+    if (!isCurrent()) return;
     audioSessionHandler?.setActive(true);
 
     playerStatus = .playing;
@@ -2123,6 +2149,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+    final revision = ++_playbackRevision;
     _pauseRequestedByApp = true;
     // 播放器可能在异步链路中被销毁（media_kit 会抛 [Player] has been disposed）
     try {
@@ -2130,6 +2157,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     } catch (e) {
       if (kDebugMode) debugPrint('pause failed: $e');
     }
+    if (revision != _playbackRevision) return;
     playerStatus = .paused;
 
     // 主动暂停时让出音频焦点
@@ -2311,14 +2339,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final player = _videoPlayerController;
     if (player == null || playerDisposed) return;
     if (!isLive && isCompleted) {
-      final loadSeq = _dataSourceLoadSeq;
-      await seekTo(Duration.zero);
-      if (_videoPlayerController != player ||
-          _dataSourceLoadSeq != loadSeq ||
-          playerDisposed) {
-        return;
-      }
-      await play(hideControls: false);
+      await play(repeat: true, hideControls: false);
     } else if (player.state.playing) {
       await pause();
     } else {
@@ -2593,6 +2614,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     // 上一次重建失败后，重试可能落在页面已经销毁之后
     if (_playerCount == 0) return;
     final wasPlaying = playerStatus.isPlaying;
+    final revision = _playbackRevision;
+    final owner = playOwner;
     // 不能只信 state.position：open() 会把它清零，重建恰好落在「新播放器
     // 刚建好、mpv 还没上报 time-pos」的窗口里时读到的就是 0，一重建就从头播，
     // 还会把 0 当成观看进度写回历史。position（秒）由监听器维护，可以兜底。
@@ -2609,7 +2632,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (!isLive && _videoPlayerController!.state.rate != _playbackSpeed.value) {
       await setPlaybackSpeed(_playbackSpeed.value);
     }
-    if (wasPlaying) {
+    if (wasPlaying && revision == _playbackRevision && owner == playOwner) {
       await play();
     }
     // 到这里新播放器已经 open 完毕，页面才能安全地重挂字幕轨、

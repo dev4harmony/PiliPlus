@@ -90,6 +90,17 @@ class LiveRoomController extends GetxController
         _LiveLikeMixin {
   LiveRoomController(this.heroTag);
   final String heroTag;
+  int _loadRevision = 0;
+  bool _isShowing = true;
+  bool get isShowing => _isShowing;
+  set isShowing(bool value) {
+    if (_isShowing == value) return;
+    _isShowing = value;
+    _loadRevision++;
+  }
+
+  bool get isCurrentRoom =>
+      isShowing && !isClosed && PlPlayerController.playOwner?.tag == heroTag;
 
   @override
   int roomId = Get.arguments;
@@ -133,13 +144,16 @@ class LiveRoomController extends GetxController
     bool autoplay = true,
     bool autoFullScreenFlag = false,
   }) {
-    if (videoUrl == null) {
+    if (videoUrl == null || !isCurrentRoom) {
       return null;
     }
-    // 鸿蒙：标记当前数据源归属，供 PiP/接续时判断播放器归属
-    plPlayerController.sourceOwner = this;
+    _stopSizeSub();
+    final revision = ++_loadRevision;
     return plPlayerController.setDataSource(
       NetworkSource(videoSource: videoUrl!, audioSource: null),
+      sourceOwner: this,
+      isSourceCurrent: () => revision == _loadRevision && isCurrentRoom,
+      onInit: _startSizeSub,
       isLive: true,
       autoplay: autoplay,
       isVertical: isVertical.value,
@@ -153,6 +167,11 @@ class LiveRoomController extends GetxController
     _stopSizeSub();
     _sizeSub = plPlayerController.videoPlayerController?.stream.videoParams
         .listen((params) {
+          if (!isCurrentRoom ||
+              !plPlayerController.isLive ||
+              !identical(plPlayerController.sourceOwner, this)) {
+            return;
+          }
           final w = params.w, h = params.h;
           if (w == null || h == null || w == 0 || h == 0) return;
           _onSizeChanged((w, h));
@@ -294,7 +313,7 @@ class LiveRoomController extends GetxController
     return playerInit(
       autoplay: autoplay,
       autoFullScreenFlag: autoFullScreenFlag,
-    )?.whenComplete(_startSizeSub);
+    );
   }
 
   Future<void> queryLiveInfoH5() async {

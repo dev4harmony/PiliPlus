@@ -281,7 +281,7 @@ class PgcIntroController extends CommonIntroController {
       final int aid = episode.aid ?? IdUtils.bv2av(bvid);
       final int? cid =
           episode.cid ?? await SearchHttp.ab2c(aid: aid, bvid: bvid);
-      if (cid == null) {
+      if (cid == null || !videoDetailCtr.canControlPlayback) {
         return false;
       }
       final String? cover = episode.cover;

@@ -96,7 +96,15 @@ class VideoDetailController extends GetxController
   int? pgcType;
   late final String heroTag;
   late final RxString cover;
-  bool isShowing = true;
+  bool _isShowing = true;
+  int _initRevision = 0;
+  bool get isShowing => _isShowing;
+  set isShowing(bool value) {
+    if (_isShowing == value) return;
+    _isShowing = value;
+    // A → B → A 后，即使 tag 再次相同，离开前排队的初始化也已过期。
+    _initRevision++;
+  }
 
   // 路由退出到销毁之间仍可能收到取流结果。被覆盖的页面可以缓存结果，
   // 但不能修改当前页面共用的播放器、方向或全屏状态。
@@ -104,6 +112,27 @@ class VideoDetailController extends GetxController
     final owner = PlPlayerController.playOwner?.tag;
     return isShowing && !isClosed && (owner == null || owner == heroTag);
   }
+
+  // 作者空间等普通页面覆盖播放页时，系统播控仍可切集和恢复取流。
+  // 只有仍持有播控和当前片源的页面可以这样做，且不得联动窗口。
+  bool get canControlPlayback =>
+      _canUpdatePlayer() ||
+      (!isShowing &&
+          !isClosed &&
+          PlPlayerController.playOwner?.tag == heroTag &&
+          identical(plPlayerController.sourceOwner, this));
+
+  bool get _ownsSource =>
+      canControlPlayback &&
+      identical(plPlayerController.sourceOwner, this) &&
+      plPlayerController.cid == cid.value;
+
+  bool get canReusePlayer =>
+      videoState.value &&
+      _ownsSource &&
+      plPlayerController.dataStatus.value == .loaded &&
+      !plPlayerController.processing &&
+      !plPlayerController.playerDisposed;
 
   // 视频类型 默认投稿视频
   late final VideoType videoType;
@@ -281,8 +310,10 @@ class VideoDetailController extends GetxController
       ratio = newRatio;
 
       // 离线首帧在 onInit 同步解析，此时还没有注册本页的 playOwner。
-      if (!isFileSource && !_canUpdatePlayer()) {
+      if (!isShowing || (!isFileSource && !_canUpdatePlayer())) {
+        final changed = isVertical.rawValue != newIsVertical || needsRefresh;
         isVertical.value = newIsVertical;
+        if (changed) _refreshPage();
         return;
       }
       plPlayerController.isVertical = newIsVertical;
@@ -390,12 +421,11 @@ class VideoDetailController extends GetxController
     // 收口，不会重复。
     if (OS.isHarmony) {
       _renderPathWorker = ever(plPlayerController.playerRebuilt, (_) {
-        if (isClosed) return;
         // 播放器是单例，视频页却是可以叠栈的（从相关视频点进下一个，上一页的
         // controller 和这个 Worker 都还活着）。不加这道门，上一页会把自己的
         // 字幕轨和 SponsorBlock 片段挂到当前页的播放器上——表现为莫名其妙的
         // 跳播。文件里其余改动共享播放器的地方也都是这么防的。
-        if (!identical(plPlayerController.sourceOwner, this)) return;
+        if (!_ownsSource) return;
         setSubtitle(vttSubtitlesIndex.value);
         if (!isFileSource && plPlayerController.enableBlock) {
           initSkip();
@@ -593,7 +623,8 @@ class VideoDetailController extends GetxController
   @override
   BlockConfigMixin get blockConfig => plPlayerController;
   @override
-  Player? get player => plPlayerController.videoPlayerController;
+  Player? get player =>
+      _ownsSource ? plPlayerController.videoPlayerController : null;
   @override
   bool get isFullScreen => plPlayerController.isFullScreen.value;
   @override
@@ -842,7 +873,7 @@ class VideoDetailController extends GetxController
   }
 
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
-    if (!_canUpdatePlayer()) return null;
+    if (!canControlPlayback || (autoFullScreenFlag && !isShowing)) return null;
 
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
@@ -860,8 +891,10 @@ class VideoDetailController extends GetxController
     bool? autoplay,
     bool autoFullScreenFlag = false,
   }) async {
-    if (!_canUpdatePlayer()) return;
-    plPlayerController.sourceOwner = this;
+    if (!canControlPlayback) return;
+    final revision = ++_initRevision;
+    bool isCurrent() => revision == _initRevision && canControlPlayback;
+    var initialized = false;
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
@@ -873,7 +906,7 @@ class VideoDetailController extends GetxController
       duration: data.timeLength == null
           ? null
           : Duration(milliseconds: data.timeLength!),
-      isVertical: isVertical.value,
+      isVertical: isShowing ? isVertical.value : null,
       aid: aid,
       bvid: bvid,
       cid: cid.value,
@@ -882,19 +915,21 @@ class VideoDetailController extends GetxController
       seasonId: isUgc ? null : seasonId,
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
-      isSourceCurrent: _canUpdatePlayer,
+      sourceOwner: this,
+      isSourceCurrent: isCurrent,
       onInit: () {
+        initialized = true;
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
       },
       width: firstVideo.width,
       height: firstVideo.height,
       volume: volume,
-      autoFullScreenFlag: autoFullScreenFlag,
+      autoFullScreenFlag: autoFullScreenFlag && isShowing,
       quality: currentVideoQa.value,
     );
 
-    if (!_canUpdatePlayer()) return;
+    if (!initialized || !isCurrent()) return;
 
     if (plPlayerController.enableBlock) {
       initSkip();
@@ -914,6 +949,7 @@ class VideoDetailController extends GetxController
   }
 
   bool isQuerying = false;
+  int _episodeRevision = 0;
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
@@ -941,7 +977,7 @@ class VideoDetailController extends GetxController
     );
   }
 
-  Future<void> _supplementVideoQualities() async {
+  Future<void> _supplementVideoQualities(PlayUrlModel data) async {
     final quality = data.missingVideoQualityBelowHighest;
     if (quality == -1) return;
     final result = await _getVideoUrl(quality);
@@ -970,13 +1006,16 @@ class VideoDetailController extends GetxController
       return initPlayerIfNeeded(autoFullScreenFlag);
     }
     isQuerying = true;
+    final episode = _episodeRevision;
     try {
-      await _queryVideoUrl(fromReset, autoFullScreenFlag);
+      await _queryVideoUrl(fromReset, autoFullScreenFlag, episode);
     } finally {
-      isQuerying = false;
-      // 取流期间链路发生过翻转：上面的选流可能已用旧档位跑完，这里补做一次
-      if (_pendingNetworkReselect) {
-        _applyNetworkScope();
+      if (episode == _episodeRevision) {
+        isQuerying = false;
+        // 取流期间链路发生过翻转：上面的选流可能已用旧档位跑完，这里补做一次
+        if (_pendingNetworkReselect) {
+          _applyNetworkScope();
+        }
       }
     }
   }
@@ -984,12 +1023,17 @@ class VideoDetailController extends GetxController
   bool _awaitingPageEntry = false;
 
   @pragma('vm:prefer-inline')
-  Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+  Future<void> _queryVideoUrl(
+    bool fromReset,
+    bool autoFullScreenFlag,
+    int episode,
+  ) async {
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
     if (PlatformUtils.isMobile || Platform.isLinux) {
       final isWiFi = await ConnectivityUtils.isWiFi;
+      if (isClosed || episode != _episodeRevision) return;
       if (plPlayerController.cacheVideoQa == null) {
         plPlayerController
           ..cacheVideoQa = isWiFi
@@ -1003,12 +1047,12 @@ class VideoDetailController extends GetxController
     }
 
     final result = await _getVideoUrl(VideoQuality.hdrVivid.code);
-    if (isClosed) return;
+    if (isClosed || episode != _episodeRevision) return;
 
     if (result case Success(:final response)) {
+      if (response.dash != null) await _supplementVideoQualities(response);
+      if (isClosed || episode != _episodeRevision) return;
       data = response;
-      if (data.dash != null) await _supplementVideoQualities();
-      if (isClosed) return;
 
       languages.value = data.language?.items;
       currLang.value = data.curLanguage;
@@ -1212,12 +1256,15 @@ class VideoDetailController extends GetxController
   // 设定字幕轨道
   Future<void> setSubtitle(int index) async {
     // 换集/退出期间本方法里有多处 await，播放器随时可能已被销毁
-    if (isClosed || plPlayerController.playerDisposed) return;
+    if (!_ownsSource || plPlayerController.playerDisposed) return;
+    final revision = _initRevision;
     if (index <= 0) {
       await _setSubtitleTrack(.no());
+      if (revision != _initRevision || !_ownsSource) return;
       vttSubtitlesIndex.value = index;
       return;
     }
+    if (index > subtitles.length) return;
     var subtitle = vttSubtitles[index - 1];
     if (subtitle == null) {
       final rawSub = subtitles[index - 1];
@@ -1230,7 +1277,7 @@ class VideoDetailController extends GetxController
         final result = await VideoHttp.getSubtitles(
           subtitles[index - 1].subtitleUrl!,
         );
-        if (!isClosed && result != null) {
+        if (revision == _initRevision && _ownsSource && result != null) {
           subtitle = (isData: true, id: result);
           vttSubtitles[index - 1] = subtitle;
         } else {
@@ -1238,11 +1285,12 @@ class VideoDetailController extends GetxController
         }
       }
     }
-    if (subtitle == null) return;
+    if (subtitle == null || revision != _initRevision || !_ownsSource) return;
     await _setSub(index, subtitle);
   }
 
   Future<void> _setSub(int index, SubtitleData subtitle) async {
+    final revision = _initRevision;
     final sub = subtitles[index - 1];
 
     String subUri = subtitle.id;
@@ -1253,6 +1301,7 @@ class VideoDetailController extends GetxController
     await _setSubtitleTrack(
       SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
     );
+    if (revision != _initRevision || !_ownsSource) return;
     vttSubtitlesIndex.value = index;
   }
 
@@ -1297,6 +1346,7 @@ class VideoDetailController extends GetxController
   late bool continuePlayingPart = Pref.continuePlayingPart;
 
   Future<void> _queryPlayInfo() async {
+    final episode = _episodeRevision;
     vttSubtitles.clear();
     vttSubtitlesIndex.value = 0;
     if (plPlayerController.showViewPoints) {
@@ -1308,6 +1358,7 @@ class VideoDetailController extends GetxController
       seasonId: seasonId,
       epId: epId,
     );
+    if (isClosed || episode != _episodeRevision) return;
     if (res case Success(:final response)) {
       // interactive video
       if (isUgc && graphVersion == null) {
@@ -1351,6 +1402,7 @@ class VideoDetailController extends GetxController
         _setSubtitle(sub);
       } else if (!Accounts.main.isLogin) {
         final res = await DmGrpc.dmView(aid, cid.value);
+        if (isClosed || episode != _episodeRevision) return;
         if (res case Success(:final response)) {
           if (DmGrpc.dmViewToSubtitle(response) case final sub?
               when (sub.isNotEmpty)) {
@@ -1364,6 +1416,7 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _setSubtitle(List<Subtitle> sub) async {
+    final episode = _episodeRevision;
     subtitles.value = sub;
     final idx = switch (Pref.subtitlePreferenceV2) {
       .off => 0,
@@ -1376,7 +1429,13 @@ class VideoDetailController extends GetxController
             ? 1
             : 0,
     };
-    await setSubtitle(idx);
+    if (episode != _episodeRevision || isClosed) return;
+    if (_ownsSource) {
+      await setSubtitle(idx);
+    } else {
+      // 信息在页面被覆盖后返回，等本页的 onInit 再绑定到播放器。
+      vttSubtitlesIndex.value = idx;
+    }
   }
 
   void updateMediaListHistory(int aid) {
@@ -1440,6 +1499,10 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    // 切集不等上一集的网络请求，旧响应也不能覆盖新集的地址或结束它的请求。
+    _episodeRevision++;
+    isQuerying = false;
+    _initRevision++;
     if (isFileSource) {
       cacheLocalProgress();
     }

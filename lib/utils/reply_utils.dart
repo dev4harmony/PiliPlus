@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
-    show ReplyInfo;
+    show MemberV2_Basic, ReplyInfo;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
@@ -18,6 +18,26 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+
+extension ReplyAuthor on ReplyInfo {
+  // 旧版“我的评论”缓存及评论树占位节点可能只有 member。
+  MemberV2_Basic get authorBasic {
+    final basic = memberV2.basic;
+    if (basic.name.isNotEmpty && basic.mid != 0) return basic;
+    return MemberV2_Basic(
+      mid: basic.mid != 0 ? basic.mid : (mid != 0 ? mid : member.mid),
+      name: basic.name.isNotEmpty ? basic.name : member.name,
+      face: basic.face.isNotEmpty ? basic.face : member.face,
+      level: basic.hasLevel() ? basic.level : member.level,
+    );
+  }
+
+  String replyMessage(String text) {
+    if (root == 0) return text;
+    final name = authorBasic.name;
+    return name.isEmpty ? text : ' 回复 @$name : $text';
+  }
+}
 
 abstract final class ReplyUtils {
   static void onCheckReply({
@@ -313,7 +333,7 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
       });
       res['content']['emotes'] = emote;
     }
-    final member = res['member'];
+    final member = res['member'] ?? const <String, dynamic>{};
     final vip = member['vip'];
     final pendant = member['pendant'];
     final userSailingV2 = member['user_sailing_v2'];
@@ -323,23 +343,23 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
 
     final memberV2 = {
       'basic': {
-        'mid': member['mid'],
+        'mid': member['mid'] ?? res['mid'],
         'name': member['uname'],
         'face': member['avatar'],
-        'level': member['level_info']['current_level'],
+        'level': member['level_info']?['current_level'],
       },
       'vip': {
-        'type': vip['vipType'],
-        'status': vip['vipStatus'],
+        'type': vip?['vipType'],
+        'status': vip?['vipStatus'],
       },
       'official': {
-        'verifyType': member['official_verify']['type'],
+        'verifyType': member['official_verify']?['type'],
       },
       'senior': {
         'isSeniorMember': member['is_senior_member'],
       },
       'garb': {
-        'pendantImage': pendant['image'],
+        'pendantImage': pendant?['image'],
         'cardImage': cardBg?['image'],
         'cardNumber': fan?['num_desc'],
         'cardFanColor': fan?['color'],

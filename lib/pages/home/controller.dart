@@ -109,8 +109,6 @@ class HomeController extends GetxController
       Get.find<MainController>()
         ..clearUnreadMsg()
         ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
-      // 立即同步清空 ArkTS 原生顶栏红点
-      HarmonyChannel.setHomeUnreadCount('');
       Get.toNamed('/whisper');
     };
     // ArkTS 头像点击 → 跳个人页

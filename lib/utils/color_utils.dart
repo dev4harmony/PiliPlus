@@ -6,6 +6,12 @@ abstract final class ColourUtils {
 
   static Color parseColor(String color) => Color(parse2Int(color));
 
+  static Color? tryParseColor(String? color) {
+    if (color == null || !color.startsWith('#')) return null;
+    final rgb = int.tryParse(color.substring(1), radix: 16);
+    return rgb == null ? null : Color(0xFF000000 | rgb);
+  }
+
   static Color parseMedalColor(String color) {
     final rgba = int.parse(color.substring(1), radix: 16);
     return Color.fromARGB(rgba, rgba >> 24, rgba >> 16, rgba >> 8);

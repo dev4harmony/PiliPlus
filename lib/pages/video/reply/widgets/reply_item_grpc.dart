@@ -52,6 +52,7 @@ import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -390,12 +391,12 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
-  void _toUserPage() => Get.toNamed('/member?mid=${replyItem.mid}');
+  void _toUserPage() => Get.toNamed('/member?mid=${replyItem.authorBasic.mid}');
   Widget _buildHeader(BuildContext context, ColorScheme colorScheme) {
     final memberV2 = replyItem.memberV2;
     final vip = memberV2.vip;
     final garb = memberV2.garb;
-    final basic = memberV2.basic;
+    final basic = replyItem.authorBasic;
     final senior = memberV2.senior;
     final official = memberV2.official;
 
@@ -413,7 +414,7 @@ class ReplyItemGrpc extends StatelessWidget {
           style: TextStyle(
             fontSize: 8,
             fontFamily: Assets.digitalNum,
-            color: ColourUtils.parseColor(garb.cardFanColor),
+            color: ColourUtils.tryParseColor(garb.cardFanColor),
           ),
         );
       }
@@ -701,7 +702,7 @@ class ReplyItemGrpc extends StatelessWidget {
       ),
     );
 
-    final childBasic = childReply.memberV2.basic;
+    final childBasic = childReply.authorBasic;
     return InkWell(
       borderRadius: borderRadius,
       onTap: () => replyReply?.call(replyItem, childReply.id.toInt()),
@@ -1071,7 +1072,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required VoidCallback? onDelete,
     required bool isSubReply,
   }) {
-    final basic = item.memberV2.basic;
+    final basic = item.authorBasic;
     late final message = item.content.message;
     final ownerMid = Int64(Accounts.main.mid);
     final theme = Theme.of(context);

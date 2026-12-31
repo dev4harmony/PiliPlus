@@ -130,13 +130,12 @@ class _LiveEmotePanelState extends State<LiveEmotePanel>
                                           borderRadius: const .all(
                                             .circular(2),
                                           ),
-                                          color:
-                                              e.unlockShowColor != null &&
-                                                  e.unlockShowColor != '#FF6699'
-                                              ? ColourUtils.parseColor(
-                                                  e.unlockShowColor!,
-                                                )
-                                              : theme.colorScheme.btnColor,
+                                          color: e.unlockShowColor == '#FF6699'
+                                              ? theme.colorScheme.btnColor
+                                              : ColourUtils.tryParseColor(
+                                                      e.unlockShowColor,
+                                                    ) ??
+                                                    theme.colorScheme.btnColor,
                                         ),
                                         child: Text(
                                           e.unlockShowText!,

@@ -608,5 +608,7 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
 }
 
 void _onDisableLikeMsgChanged(bool value) {
-  Get.safeFind<MainController>()?.disableLikeMsg = value;
+  Get.safeFind<MainController>()
+    ?..disableLikeMsg = value
+    ..queryUnreadMsg();
 }

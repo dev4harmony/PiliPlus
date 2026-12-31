@@ -238,8 +238,12 @@ class MainController extends GetxController
     }
   }
 
+  int _unreadRequest = 0;
+
   void clearUnreadMsg() {
+    _unreadRequest++;
     msgUnReadCount.value = null;
+    if (useNativeTopBar.value) HarmonyChannel.setHomeUnreadCount('');
   }
 
   Future<void> queryUnreadMsg([bool isChangeType = false]) async {
@@ -252,7 +256,9 @@ class MainController extends GetxController
     }
 
     int count = 0;
+    final request = ++_unreadRequest;
     final res = await ImGrpc.getTotalUnread();
+    if (isClosed || request != _unreadRequest) return;
     if (res case Success(:final response)) {
       final msgUnread = response.msgFeedUnread.unread;
       for (final item in msgUnReadTypes) {
@@ -473,6 +479,7 @@ class MainController extends GetxController
       queryUnreadMsg();
       getUnreadDynamic();
     } else {
+      clearUnreadMsg();
       setDynCount();
     }
     // 同步头像到 ArkTS 原生顶栏

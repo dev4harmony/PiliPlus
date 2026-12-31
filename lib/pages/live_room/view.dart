@@ -110,6 +110,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   void _syncHarmonyFullScreen() {
     if (!OS.isHarmony ||
+        !liveController.isCurrentRoom ||
         WindowFacts.isWindowMode ||
         WindowFacts.isFreeWindowMode ||
         WindowFacts.foldTransition.value) {
@@ -131,7 +132,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         !liveController.isVertical.value;
     if (!enterFullScreen && !exitFullScreen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || !liveController.isCurrentRoom) return;
       if (enterFullScreen) {
         if (!isFullScreen && !plPlayerController.suppressAutoFullScreen) {
           plPlayerController.triggerFullScreen(
@@ -196,7 +197,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   void _onPopPopupRoute() {
-    if (!mounted) return;
+    if (!mounted || !liveController.isShowing) return;
     if (PlPlayerController.playOwner != _playOwner) {
       _onPopNext();
     }
@@ -204,6 +205,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   @override
   void didPopNext() {
+    liveController.isShowing = true;
     // 从覆盖页面返回直播页时重新进入沉浸模式：移除安全边距或仍处于全屏时
     if (plPlayerController.removeSafeArea ||
         plPlayerController.isFullScreen.value) {
@@ -223,6 +225,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     _setPlayCallBack();
     liveController.startService(startDM: false);
     if (plPlayerController.playerStatus.isPlaying &&
+        identical(plPlayerController.sourceOwner, liveController) &&
         plPlayerController.cid == null) {
       liveController
         ..danmakuController?.resume()
@@ -236,12 +239,20 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       }
       await liveController.playerInit(autoplay: shouldPlay);
     }
-    if (!mounted) return;
+    if (!mounted || !liveController.isCurrentRoom) return;
     plPlayerController.addStatusLister(playerListener);
   }
 
   @override
+  void didPop() {
+    liveController.isShowing = false;
+    PlPlayerController.clearPlayCallBack(heroTag);
+    super.didPop();
+  }
+
+  @override
   void didPushNext() {
+    liveController.isShowing = false;
     WidgetsBinding.instance.removeObserver(this);
     plPlayerController.removeStatusLister(playerListener);
     liveController
@@ -272,7 +283,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         !plPlayerController.setSystemBrightness) {
       ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
     }
-    PlPlayerController.setPlayCallBack(null);
+    PlPlayerController.clearPlayCallBack(heroTag);
     plPlayerController
       ..removeStatusLister(playerListener)
       ..dispose();

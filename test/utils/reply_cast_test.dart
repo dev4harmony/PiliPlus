@@ -1,10 +1,23 @@
 // ignore_for_file: constant_identifier_names
 
+import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
+    show Member, ReplyInfo;
+import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('missing or invalid badge colors fall back to the theme', () {
+    for (final value in [null, '', '#', '#XYZ']) {
+      expect(ColourUtils.tryParseColor(value), isNull);
+    }
+    expect(
+      ColourUtils.tryParseColor('#12AB34'),
+      ColourUtils.parseColor('#12AB34'),
+    );
+  });
+
   test('replyCast', () {
     final replyInfo = ReplyUtils.replyCast(_replyHttpJson);
 
@@ -44,6 +57,54 @@ void main() {
 
     expect(replyInfo.content.message, _message);
     expect(replyInfo.content.pictures.first.imgSrc, _imageUrl);
+    expect(replyInfo.replyMessage('正文'), '正文');
+  });
+
+  test(
+    'replying to a new nested comment uses its V2 name without decorations',
+    () {
+      final reply = ReplyUtils.replyCast({
+        'rpid': _rpid,
+        'root': 1,
+        'mid': _mid,
+        'member': {'uname': _uname, 'avatar': _avatar},
+        'content': {'message': _message},
+      });
+      expect(reply.memberV2.garb.hasPendantImage(), isFalse);
+      expect(reply.memberV2.official.hasVerifyType(), isFalse);
+      expect(reply.authorBasic.mid, Int64(_mid));
+      expect(reply.replyMessage('正文'), ' 回复 @$_uname : 正文');
+      reply.member = Member(name: '旧昵称');
+      expect(reply.replyMessage('正文'), ' 回复 @$_uname : 正文');
+    },
+  );
+
+  test(
+    'legacy cached comments keep their author without changing the cache',
+    () {
+      final cached = ReplyInfo(
+        root: Int64.ONE,
+        member: Member(
+          mid: Int64(_mid),
+          name: _uname,
+          face: _avatar,
+          level: Int64(_level),
+        ),
+      ).writeToBuffer();
+      final reply = ReplyInfo.fromBuffer(cached);
+      final basic = reply.authorBasic;
+      expect(basic.mid, Int64(_mid));
+      expect(basic.face, _avatar);
+      expect(basic.level, Int64(_level));
+      expect(reply.replyMessage('正文'), ' 回复 @$_uname : 正文');
+      expect(reply.hasMemberV2(), isFalse);
+    },
+  );
+
+  test('a missing author does not produce an empty mention', () {
+    final reply = ReplyInfo(root: Int64.ONE, mid: Int64(_mid));
+    expect(reply.authorBasic.mid, Int64(_mid));
+    expect(reply.replyMessage('正文'), '正文');
   });
 }
 

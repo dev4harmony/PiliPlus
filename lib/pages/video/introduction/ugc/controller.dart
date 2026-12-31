@@ -511,7 +511,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           dimension = res.dimension;
         }
       }
-      if (cid == null) {
+      if (cid == null || !videoDetailCtr.canControlPlayback) {
         return false;
       }
 
