@@ -34,6 +34,7 @@ Future<void> enterDesktopFullScreen({bool inAppFullScreen = false}) async {
     // 鸿蒙：自由窗口形态交给原生（记状态、可还原），失败回退 media_kit 旧通道。
     // nativeapi（WindowController 的底座）无鸿蒙实现，非鸿蒙桌面才能走下面。
     if (OS.isHarmony) {
+      _isDesktopFullScreen = true;
       if (await enterContentFullScreen()) return;
       try {
         await const MethodChannel(

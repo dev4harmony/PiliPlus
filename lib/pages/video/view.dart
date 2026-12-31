@@ -151,23 +151,32 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   /// 必须基于 `_windowIsPortrait` 而非 `isPortrait`。
   bool _windowIsPortrait = true;
 
-  /// 判断，窗口由横屏全屏旋转回竖屏：应自动退出全屏
-  /// 竖屏视频全屏时窗口自始至终为竖屏：不应退出或渲染成普通布局
+  /// 当前横版视频全屏期间是否实际进入过横屏。
   bool _windowWasLandscapeInFullScreen = false;
   Timer? _autoEnterFullScreenTimer;
+
+  // 自由窗口最大化后可能已脱离小窗或分屏，宽高比仍不能代表设备方向。
+  bool get _aspectIsOrientation =>
+      !OS.isHarmony ||
+      (!WindowFacts.isFreeWindowMode &&
+          !WindowFacts.isMiniWindow &&
+          !WindowFacts.isWindowMode &&
+          !WindowFacts.foldTransition.value);
+
+  bool get _returnedToPortrait =>
+      _windowIsPortrait &&
+      _windowWasLandscapeInFullScreen &&
+      _aspectIsOrientation &&
+      !videoDetailController.isVertical.value;
 
   /// 横版视频在“竖屏窗口 + 全屏”是旋转退出全屏时的瞬态
   /// （窗口已转回竖屏、全屏状态尚未退出）。此时按普通页面布局渲染，
   /// 避免“竖屏全屏居中”一闪后跳到页面顶部播放位。
   bool get _layoutFullScreen {
     if (!isFullScreen) return false;
-    final constrainedWindow =
-        (OS.isHarmony && WindowFacts.isWindowMode) || isWindowMode;
     final invalidPortraitFullScreen =
-        _windowIsPortrait &&
-        _windowWasLandscapeInFullScreen &&
-        !constrainedWindow &&
-        !videoDetailController.isVertical.value &&
+        _returnedToPortrait &&
+        !isWindowMode &&
         videoDetailController.plPlayerController.mode != FullScreenMode.none &&
         videoDetailController.plPlayerController.mode !=
             FullScreenMode.vertical &&
@@ -500,6 +509,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   void _leaveVideoPage() {
     videoDetailController.isShowing = false;
+    // 覆盖页可能锁竖屏，返回时不能沿用离页前的横屏记录。
+    _windowWasLandscapeInFullScreen = false;
     _autoEnterFullScreenTimer?.cancel();
   }
 
@@ -652,14 +663,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoDetailController.plPlayerController.screenRatio =
         size.height / size.width;
 
-    if (isFullScreen) {
-      if (!_windowIsPortrait) {
-        _windowWasLandscapeInFullScreen = true;
-      }
-    } else {
-      _windowWasLandscapeInFullScreen = false;
-    }
-
     theme = videoDetailController.plPlayerController.darkVideoPage
         ? ThemeUtils.darkTheme
         : Theme.of(context);
@@ -679,7 +682,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           !isShowing ||
           _lifecycleState != AppLifecycleState.resumed ||
           player.foregroundResyncing ||
-          WindowFacts.foldTransition.value ||
+          !_aspectIsOrientation ||
           _windowIsPortrait ||
           isFullScreen) {
         return;
@@ -697,7 +700,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   void _scheduleAutoExitFullScreen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !isShowing || !_windowIsPortrait || !isFullScreen) {
+      if (!mounted || !isShowing || !isFullScreen || !_returnedToPortrait) {
         return;
       }
       videoDetailController.plPlayerController.triggerFullScreen(
@@ -710,12 +713,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   /// 多个播放页共用播放器，只有当前页可以根据窗口方向切换全屏。
   void _syncHarmonyAutoFullScreen(VideoLayoutType layoutType) {
     if (!isShowing) return;
-    if (isFullScreen) {
-      if (!_windowIsPortrait) {
-        _windowWasLandscapeInFullScreen = true;
-      }
-    } else {
+    // 同页横版 → 竖版 → 横版连播时，视频尺寸可能先于窗口转横更新。
+    // 在 Obx 内读取视频方向，切到竖版时就清掉上一段的横屏记录。
+    if (!isFullScreen || videoDetailController.isVertical.value) {
       _windowWasLandscapeInFullScreen = false;
+    } else if (!_windowIsPortrait && _aspectIsOrientation) {
+      _windowWasLandscapeInFullScreen = true;
     }
 
     if (layoutType == .V) {
@@ -726,24 +729,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
       if (PlatformUtils.isMobile) {
         final player = videoDetailController.plPlayerController;
-        final aspectIsOrientation =
-            !OS.isHarmony ||
-            (!WindowFacts.isMiniWindow &&
-                !WindowFacts.isWindowMode &&
-                !WindowFacts.foldTransition.value);
-        if (!_windowIsPortrait && !isFullScreen && aspectIsOrientation) {
+        if (!_windowIsPortrait && !isFullScreen && _aspectIsOrientation) {
           _scheduleAutoFullScreen();
         } else {
           _autoEnterFullScreenTimer?.cancel();
         }
-        if (aspectIsOrientation &&
-            _windowIsPortrait &&
-            isFullScreen &&
-            _windowWasLandscapeInFullScreen &&
+        if (isFullScreen &&
+            _returnedToPortrait &&
             (!player.isManualFS || OS.isHarmony) &&
             !player.controlsLock.value &&
-            !player.foregroundResyncing &&
-            !videoDetailController.isVertical.value) {
+            !player.foregroundResyncing) {
           _scheduleAutoExitFullScreen();
         }
       }
@@ -754,13 +749,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       if (PlatformUtils.isMobile &&
           OS.isHarmony &&
           OrientationPolicy.isTempLandscapeFullScreen &&
-          !WindowFacts.isMiniWindow &&
-          !WindowFacts.isWindowMode &&
-          !WindowFacts.foldTransition.value &&
-          _windowIsPortrait &&
           isFullScreen &&
-          _windowWasLandscapeInFullScreen &&
-          !videoDetailController.isVertical.value) {
+          _returnedToPortrait) {
         final player = videoDetailController.plPlayerController;
         if (!player.controlsLock.value && !player.foregroundResyncing) {
           _scheduleAutoExitFullScreen();
