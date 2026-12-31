@@ -484,6 +484,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   @override
+  void didPop() {
+    super.didPop();
+    _leaveVideoPage();
+  }
+
+  void _leaveVideoPage() {
+    isShowing = false;
+    _autoEnterFullScreenTimer?.cancel();
+  }
+
+  @override
   // 离开当前页面时
   void didPushNext() {
     if (Get.routing.route is HeroDialogRoute) {
@@ -491,7 +502,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       return;
     }
     super.didPushNext();
-    isShowing = false;
+    _leaveVideoPage();
 
     WidgetsBinding.instance.removeObserver(this);
 
@@ -542,6 +553,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     isShowing = true;
+    if (OS.isHarmony) setState(() {});
 
     WidgetsBinding.instance.addObserver(this);
 
@@ -634,6 +646,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final player = videoDetailController.plPlayerController;
     void enterFullScreen() {
       if (!mounted ||
+          !isShowing ||
           _lifecycleState != AppLifecycleState.resumed ||
           player.foregroundResyncing ||
           WindowFacts.foldTransition.value ||
@@ -652,8 +665,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
   }
 
-  /// 鸿蒙旋转策略同步：保留本仓既有自动进/退全屏及平板竖屏临时横屏全屏退出逻辑。
+  void _scheduleAutoExitFullScreen() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !isShowing || !_windowIsPortrait || !isFullScreen) {
+        return;
+      }
+      videoDetailController.plPlayerController.triggerFullScreen(
+        status: false,
+        isManualFS: false,
+      );
+    });
+  }
+
+  /// 多个播放页共用播放器，只有当前页可以根据窗口方向切换全屏。
   void _syncHarmonyAutoFullScreen(VideoLayoutType layoutType) {
+    if (!isShowing) return;
     if (isFullScreen) {
       if (!_windowIsPortrait) {
         _windowWasLandscapeInFullScreen = true;
@@ -663,7 +689,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     if (layoutType == .V) {
-      if (PlatformUtils.isMobile && mounted && isShowing && !isFullScreen) {
+      if (PlatformUtils.isMobile && mounted && !isFullScreen) {
         if (videoDetailController.removeSafeArea) {
           hideSystemBar();
         }
@@ -688,9 +714,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             !player.controlsLock.value &&
             !player.foregroundResyncing &&
             !videoDetailController.isVertical.value) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            player.triggerFullScreen(status: false, isManualFS: false);
-          });
+          _scheduleAutoExitFullScreen();
         }
       }
     } else if (layoutType == .HS || layoutType == .SV) {
@@ -709,9 +733,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           !videoDetailController.isVertical.value) {
         final player = videoDetailController.plPlayerController;
         if (!player.controlsLock.value && !player.foregroundResyncing) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            player.triggerFullScreen(status: false, isManualFS: false);
-          });
+          _scheduleAutoExitFullScreen();
         }
       }
     } else {
