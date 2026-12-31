@@ -1,7 +1,7 @@
 /// 播放器初始化与渲染路径重建共用的串行队列。
 ///
 /// setDataSource（新片源要的输出与当前播放器不同，例如在 SDR 与 HDR 片源之间
-/// 切换）和输出重建（进出画中画、改了峰值亮度设置）都会 dispose 旧 Player
+/// 切换）和输出切换（进出画中画、改了峰值亮度设置）都可能 dispose 旧 Player
 /// 再建新的。两者交错执行时，同一个 Player 会被 dispose 两次，还会多建出一个
 /// 没人持有的 Player，所以一律排进 [run]。
 ///
@@ -20,7 +20,7 @@ class PlayerRebuildQueue {
 
   final bool Function() hasPlayer;
 
-  /// 播放器创建时固定下来的输出（渲染路径与 HDR 参数）与当前需要的不一致。
+  /// 当前输出（包括临时画中画纹理）与当前需要的不一致。
   final bool Function() isStale;
   final Future<void> Function() rebuild;
   final void Function(Object error, StackTrace stackTrace) onError;

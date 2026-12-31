@@ -1,11 +1,11 @@
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 
-/// 创建 Player 时就固定、之后改不了的鸿蒙视频输出：
+/// 鸿蒙播放器的目标输出：
 /// - `platformView`：画面走平台视图（XComponent）还是 Flutter 纹理；
 /// - `hdrMode`：传给 mpv 的 `--ohos-hdr-mode`；
 /// - `targetPeak`：传给 mpv 的 `--target-peak`（nit），null 表示不传。
 ///
-/// 与当前播放器的不一致就得重建播放器；record 按值比较，可以直接拿来判断。
+/// record 按值比较。进出系统画中画时允许同一 HDR 播放器临时切换输出。
 typedef OhosOutput = ({bool platformView, String hdrMode, double? targetPeak});
 
 /// 鸿蒙上的视频输出规则。

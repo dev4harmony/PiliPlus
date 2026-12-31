@@ -360,7 +360,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     // Keep playing in the PiP window.
     if (Platform.isIOS && IOSPipHelper.isActive) return;
     final player = plPlayerController.videoPlayerController;
-    if (player == null) return;
+    if (player == null && !OS.isHarmony) return;
     if (state != AppLifecycleState.paused &&
         state != AppLifecycleState.detached) {
       plPlayerController.autoResumeInPipIfNeeded();
@@ -371,27 +371,36 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         // 可见，不算后台，不应暂停。PiP 关闭且留在后台时，插件先推
         // isPipMode=false 再补发 paused，此处仍会正常暂停。
         if (plPlayerController.isPipMode) return;
-        if (player.state.playing) {
+        if (OS.isHarmony) {
+          plPlayerController.pauseForBackground();
+        } else if (player!.state.playing) {
           _pauseDueToPauseUponEnteringBackgroundMode = true;
           plPlayerController.pause();
         }
       } else {
-        if (_pauseDueToPauseUponEnteringBackgroundMode) {
+        if (OS.isHarmony) {
+          plPlayerController.resumeFromBackground();
+        } else if (_pauseDueToPauseUponEnteringBackgroundMode) {
           _pauseDueToPauseUponEnteringBackgroundMode = false;
           plPlayerController.play();
         }
       }
-    } else if (OS.isHarmony) {
+    } else if (OS.isHarmony && player != null) {
       // 需要后台播放，防止鸿蒙切到后台被系统暂停
       _harmonyBackPlayingSub?.cancel();
-      _harmonyBackPlayingSub = player.stream.playing.listen((playing) {
-        if (!playing) {
-          player.play();
+      final sub = _harmonyBackPlayingSub = player.stream.playing.listen((
+        playing,
+      ) {
+        if (!playing &&
+            identical(player, plPlayerController.videoPlayerController) &&
+            !plPlayerController.playerDisposed &&
+            plPlayerController.canResumeInBackground) {
+          plPlayerController.play();
           _harmonyBackPlayingSub?.cancel();
         }
       });
       Future.delayed(const Duration(seconds: 3)).then((_) {
-        _harmonyBackPlayingSub?.cancel();
+        sub.cancel();
       });
     }
   }

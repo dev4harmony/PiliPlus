@@ -10,12 +10,13 @@ libmpv 在鸿蒙上已经会把 NativeWindow 切到 BT.2020 PQ / HLG，并挂上
 
 | 播放场景 | 渲染路径 | 输出 |
 | --- | --- | --- |
-| 内嵌或全屏，且片源是 HDR | XComponent 平台视图（Flutter 3.44 自带的 HCPP 合成），直接交给 RenderService | HDR |
+| 内嵌或全屏，且片源是 HDR | XComponent 平台视图（HCPP 合成），直接交给 RenderService | HDR |
 | 画中画，或 SDR 片源 | 原来的 Flutter 纹理 | `--ohos-hdr-mode=no`，由 mpv 色调映射到 SDR |
 
 - 内嵌同样走平台视图：视频区之外由页面内容自己上底色（页面各层的 `backgroundColor` 与视频矩形内的黑底）。
-- 画中画是另一块 XComponent，平台视图跟不过去。
-- 渲染路径和传给 mpv 的 HDR 参数都在创建 Player 时确定（`OhosOutput`）。与新需要的不一致时重建播放器，并保留进度、播放状态和倍速：在 SDR 与 HDR 片源之间切换、进出画中画、改了峰值亮度设置。几档 HDR 之间切换得到的是同一个输出，不重建；进出全屏也不重建。重建与 `setDataSource` 共用一条串行队列（`PlayerRebuildQueue`）。
+- 系统画中画使用另一块 XComponent。普通视频沿用原纹理。HDR 视频优先在同一个 Player 上切换输出，进小窗时临时挂载 Flutter 纹理，回主窗时恢复原来的 HDR 参数并等平台视图重新绑定。正常往返无需重新打开媒体，保留网络缓存、音轨、倍速和字幕。
+- 输出切换与 `setDataSource` 共用串行队列 `PlayerRebuildQueue`。切换期间保留播放或暂停意图，用户暂停、音频打断和播放完成优先。切换失败、画中画内换源后需要 HDR 输出、主窗 HDR 配置已改变等情况仍可按当前输出重建播放器。
+- `OhosPipTexture` 依赖本仓锁定的 `media_kit_video` 鸿蒙实现。升级依赖时需核对 `VideoController.notifier`、`OhosVideoController` 的输出锁及 `wid`，以及 `VideoOutputManager` 的纹理创建、尺寸更新和释放接口。
 
 ## 依赖
 
@@ -87,6 +88,6 @@ mpv 的 `vo/gpu-next/ohos` 模块在 verbose 级别打印 NativeWindow 的色彩
 
 ## 已知限制
 
-- 在 SDR 与 HDR 片源之间切换清晰度、进出画中画会重建播放器，有一次短暂的重新缓冲。
+- 主窗与画中画使用不同的显示表面，切换时首帧可能稍有延迟。在 SDR 与 HDR 片源之间切换清晰度或输出切换失败回退到重建播放器时，仍可能重新缓冲。
 - 2in1 上鼠标悬停（不按键）不会传给视频区域：引擎没有为平台视图提供 hover 分发。
 - media-kit 销毁仍挂着平台视图的播放器时，会打印 `[Player] has been disposed`，原生视图与视频输出也不会被释放（不影响播放），待在 media-kit 中修复。
