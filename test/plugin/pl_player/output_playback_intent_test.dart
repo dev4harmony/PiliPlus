@@ -70,7 +70,6 @@ void main() {
       ..requestPlay()
       ..begin(playing: false);
     expect(intent.wantsPlay, isTrue);
-    expect(intent.deferredPlay, isFalse);
   });
 
   test('a new source cannot inherit a lifecycle resume or play request', () {
@@ -85,13 +84,42 @@ void main() {
     expect(intent.wantsPlay, isFalse);
   });
 
-  test('play following a queued pause must run even before state changes', () {
+  test('the last panel action overrides a queued pause during open', () {
     intent
       ..begin(playing: true)
       ..requestPause()
       ..requestPlay();
-    expect(intent.deferredPlay, isTrue);
+    expect(intent.wantsPlay, isTrue);
     intent.end();
-    expect(intent.deferredPlay, isFalse);
+    expect(intent.switching, isFalse);
+  });
+
+  test('switching an initially paused source does not start it', () {
+    intent.begin(playing: false);
+    expect(intent.wantsPlay, isFalse);
+  });
+
+  test('a system pause before PiP does not erase a playback request', () {
+    intent
+      ..requestPlay()
+      ..begin(playing: false);
+    expect(intent.wantsPlay, isTrue);
+    intent
+      ..end()
+      ..requestPause()
+      ..begin(playing: false);
+    expect(intent.wantsPlay, isFalse);
+  });
+
+  test('closing PiP in the background waits for a foreground resume', () {
+    intent
+      ..requestPlay()
+      ..begin(playing: true)
+      ..requestPause(forBackground: true);
+    expect(intent.wantsPlay, isFalse);
+    intent.end();
+    expect(intent.pausedForBackground, isTrue);
+    intent.requestPlay();
+    expect(intent.pausedByApp, isFalse);
   });
 }

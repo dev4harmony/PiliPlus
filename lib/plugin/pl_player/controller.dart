@@ -38,7 +38,6 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
-import 'package:PiliPlus/plugin/pl_player/utils/ohos_pip_texture.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/output_playback_intent.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/player_rebuild_queue.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
@@ -101,10 +100,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// setDataSource 与渲染路径重建共用的串行队列，见 [PlayerRebuildQueue]。
   late final PlayerRebuildQueue _playerQueue = PlayerRebuildQueue(
     hasPlayer: () => _videoPlayerController != null,
-    isStale: () => switch (_pipTexture.value) {
-      final texture? => !isPipMode || texture.failed,
-      null => _appliedOutput != _ohosOutput,
-    },
+    isStale: () => _appliedOutput != _ohosOutput,
     rebuild: _rebuildForRenderPath,
     onError: _onRenderPathRebuildFailed,
   );
@@ -210,6 +206,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool _isRefreshingPlayer = false;
   int _dataSourceLoadSeq = 0;
   int _playbackRevision = 0;
+  final _playbackIntent = OutputPlaybackIntent();
 
   Timer? _timer;
 
@@ -672,14 +669,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 当前播放器创建时用的输出。
   ///
-  /// 画中画期间保留原配置，返回时确认面板能力、峰值等仍然匹配才可复用。
+  /// 这些只在创建 Player 时写一次，与 [_ohosOutput] 不一致就得重建播放器：在
+  /// SDR 与 HDR 片源之间切换、进出画中画、面板能力在首个视频打开后才查到，或是
+  /// 改了峰值亮度设置。几档 HDR 之间切换得到的是同一个输出，不会重建。
   OhosOutput? _appliedOutput;
-  final _pipTexture = Rxn<OhosPipTexture>();
-  final _hdrViewGeneration = 0.obs;
-  int get hdrViewGeneration => _hdrViewGeneration.value;
-  bool get usesHdrView => _appliedOutput?.platformView == true;
-  int? get pipTextureId => _pipTexture.value?.textureId;
-  final _playbackIntent = OutputPlaybackIntent();
 
   late final progressType = Pref.btmProgressBehavior;
   late final enableQuickDouble = Pref.enableQuickDouble;
@@ -781,8 +774,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     bool notify = true,
     bool isInterrupt = false,
   }) {
-    if (_instance?._intendsToPlay ?? false) {
-      return _instance?.pause(notify: notify, isInterrupt: isInterrupt);
+    final instance = _instance;
+    if (instance != null &&
+        (instance._intendsToPlay ||
+            instance._playbackIntent.pausedForBackground)) {
+      return instance.pause(notify: notify, isInterrupt: isInterrupt);
     }
     return null;
   }
@@ -1287,11 +1283,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     var player = _videoPlayerController;
 
-    // 仅同一片源进出画中画时借用临时纹理，换源时恢复常规输出。
-    if (player != null &&
-        (isRebuild ||
-            _pipTexture.value != null ||
-            _appliedOutput != _ohosOutput)) {
+    // 输出在 VideoController 创建时就固定了，改不了，与现在需要的不一致就必须
+    // 重建播放器，见 [_appliedOutput]。
+    if (player != null && _appliedOutput != _ohosOutput) {
       _removeListeners();
       _videoPlayerController = null;
       _videoControllerNotifier.value = null;
@@ -1470,11 +1464,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void _updatePlaybackState({Duration? position, String? debugLabel}) {
+    // 旧播放器的延迟暂停回调可能落在新旧播放器交接的空档。
+    final player = _videoPlayerController;
+    if (player == null) return;
     videoPlayerServiceHandler?.onUpdateState(
       playerStatus,
       isBuffering.value,
       isLive,
-      position: position ?? _videoPlayerController!.state.position,
+      position: position ?? player.state.position,
       speed: playbackSpeed,
       debugLabel: debugLabel,
     );
@@ -1973,12 +1970,18 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   void _onPipModeChanged(bool active) {
     pipModeRx.value = active;
-    if (active) resumeFromBackground();
+    // HDR 路径重建完成后再恢复，避免在即将销毁的播放器上调用 play。
+    if (active && _appliedOutput == _ohosOutput) resumeFromBackground();
     unawaited(_playerQueue.requestRebuild());
   }
 
   /// 鸿蒙小窗控制面板按钮回调（floating 插件转发 controlPanelActionEvent）
   void _onPipAction(String event, int? status) {
+    // 重新打开媒体时允许更改播放意图，尚无有效的时间轴可供跳转。
+    if (event != 'playbackStateChanged' &&
+        (_playbackIntent.switching || playerDisposed)) {
+      return;
+    }
     switch (event) {
       case 'playbackStateChanged':
         // status: 1=请求播放，0=请求暂停；缺省时按当前状态取反
@@ -2662,96 +2665,63 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
-  /// 同一 HDR 片源进出系统画中画，优先让 mpv 改投另一块 Surface。
-  /// 音频、字幕和网络缓存都留在原播放器上，无需重新打开媒体。
-  Future<bool> _switchPipOutput() async {
-    final video = videoController;
-    if (!OS.isHarmony || isLive || video == null || playerDisposed) {
-      return false;
-    }
-    final elapsed = Stopwatch()..start();
-    try {
-      final texture = _pipTexture.value;
-      if (texture != null) {
-        if (_ohosOutput != _appliedOutput) return false;
-        _pipTexture.value = null;
-        await texture.detach(restore: true);
-        // 系统已销毁主窗 Surface 时，旧 XComponent 可能不再回报新 wid。
-        // 仅在这种情况下重挂 Video，保留同一媒体和 Player。
-        if (!texture.hasMainSurface && _playerCount > 0) {
-          _hdrViewGeneration.value++;
-        }
-        await texture.waitForMainView(
-          shouldWait: () =>
-              !isPipMode &&
-              _playerCount > 0 &&
-              SchedulerBinding.instance.framesEnabled,
-        );
-        debugPrint(
-          '[PlPlayer] PiP -> HDR: reused player in ${elapsed.elapsedMilliseconds}ms',
-        );
-        return true;
-      }
-      if (!isPipMode || !usesHdrView) return false;
-      _pipTexture.value = await OhosPipTexture.attach(
-        video,
-        onLost: () => unawaited(_playerQueue.requestRebuild()),
-      );
-      debugPrint(
-        '[PlPlayer] HDR -> PiP: reused player in ${elapsed.elapsedMilliseconds}ms',
-      );
-      return true;
-    } catch (error) {
-      debugPrint('[PlPlayer] PiP output switch failed, rebuilding: $error');
-      return false;
-    }
-  }
-
-  /// 切换输出，无法复用时按当前需要重建播放器，保留进度、播放状态与倍速。
+  /// 输出（渲染路径或 HDR 参数，见 [_appliedOutput]）变化时按当前输出重建
+  /// 播放器，保留进度、播放状态与倍速。
   /// 只由 [_playerQueue] 调用，失败向上抛，由它记下待重试。
   Future<void> _rebuildForRenderPath() async {
     // 上一次重建失败后，重试可能落在页面已经销毁之后
     if (_playerCount == 0) return;
     final owner = playOwner;
+    final source = sourceOwner;
+    // 不能只信 state.position：open() 会把它清零，重建恰好落在「新播放器
+    // 刚建好、mpv 还没上报 time-pos」的窗口里时读到的就是 0，一重建就从头播，
+    // 还会把 0 当成观看进度写回历史。position（秒）由监听器维护，可以兜底。
+    final live = positionInMilliseconds;
+    final pos = live > 0
+        ? Duration(milliseconds: live)
+        : (_lastValidPosition ?? Duration(seconds: position.value));
     _playbackIntent.begin(
       playing:
           !playerStatus.isCompleted &&
           (playerStatus.isPlaying ||
               (_videoPlayerController?.state.playing ?? false)),
     );
-    late final bool reused;
     final bool resume;
     try {
-      reused = await _switchPipOutput();
-      if (_playerCount == 0) return;
-      if (!reused) {
-        // open 会先清零进度，mpv 尚未上报 time-pos 时用最近的有效进度兜底。
-        final live = positionInMilliseconds;
-        final pos = live > 0
-            ? Duration(milliseconds: live)
-            : (_lastValidPosition ?? Duration(seconds: position.value));
-        await _createVideoController(dataSource, pos, _volume, isRebuild: true);
-        final player = _videoPlayerController;
-        if (player == null) return;
-        if (!isLive && player.state.rate != _playbackSpeed.value) {
-          await setPlaybackSpeed(_playbackSpeed.value);
+      await _createVideoController(dataSource, pos, _volume, isRebuild: true);
+      final player = _videoPlayerController;
+      if (player == null || _playerCount == 0) return;
+      if (!isLive && player.state.rate != _playbackSpeed.value) {
+        await setPlaybackSpeed(_playbackSpeed.value);
+      }
+      if (_playerCount == 0 || !identical(player, _videoPlayerController)) {
+        return;
+      }
+
+      // 重建时视频组件可能暂时卸载，补看一次其间错过的生命周期事件。
+      // 只有同一个页面、同一个片源可以恢复，用户暂停和音频打断始终优先。
+      final sameSource = owner == playOwner && identical(source, sourceOwner);
+      if (sameSource) {
+        final state = WidgetsBinding.instance.lifecycleState;
+        if (isPipMode ||
+            state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.inactive) {
+          resumeFromBackground();
+        } else if (!continuePlayInBackground.value &&
+            (state == AppLifecycleState.paused ||
+                state == AppLifecycleState.detached)) {
+          pauseForBackground();
         }
       }
-      resume =
-          _playbackIntent.wantsPlay &&
-          owner == playOwner &&
-          (_playbackIntent.deferredPlay ||
-              !(_videoPlayerController?.state.playing ?? false));
+      resume = sameSource && _playbackIntent.wantsPlay;
     } finally {
       _playbackIntent.end();
     }
-    final player = _videoPlayerController;
-    if (_playerCount == 0 || player == null) return;
-    if (resume) {
-      await play();
-    }
-    // 只有新 Player 需要页面重挂字幕轨、SponsorBlock 等。
-    if (!reused && _playerCount > 0) playerRebuilt.value++;
+    // open(play: false) 完成后只执行最终的播放请求。
+    if (resume) await play();
+    // 到这里新播放器已经 open 完毕，页面才能安全地重挂字幕轨、
+    // SponsorBlock 这些绑在 Player 上的东西。见 [playerRebuilt]。
+    if (_playerCount > 0) playerRebuilt.value++;
   }
 
   void _onRenderPathRebuildFailed(Object error, StackTrace stackTrace) {
@@ -3004,7 +2974,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   ///   后台/无帧可分时最多等 1s，绝不会永远不销毁。
   /// - 正在创建数据源/VideoController 或重建渲染路径时先等它收尾（带超时）。
   /// - 失败只记日志：销毁路径不向外抛，避免拖累退出流程。
-  Future<void> _destroyPlayer(
+  static Future<void> _destroyPlayer(
     Player player,
     Future<void>? pending,
   ) async {
@@ -3023,7 +2993,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           );
         }
       }
-      await _disposePlayerSafely(player);
+      await player.dispose();
     } catch (err, stackTrace) {
       debugPrint('[PlPlayer] dispose failed: $err\n$stackTrace');
     }
@@ -3032,15 +3002,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 销毁底层 Player（调用方需要等它完成时使用，例如切换渲染路径）。
   Future<void> _disposePlayerSafely(Player? player) async {
     if (player == null) return;
-    final texture = _pipTexture.value;
-    if (texture != null && identical(texture.player, player)) {
-      _pipTexture.value = null;
-      try {
-        await texture.detach(restore: false);
-      } catch (error) {
-        debugPrint('[PlPlayer] PiP texture cleanup failed: $error');
-      }
-    }
     await player.dispose();
   }
 

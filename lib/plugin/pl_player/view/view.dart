@@ -51,7 +51,6 @@ import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/desktop_header.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
-import 'package:PiliPlus/plugin/pl_player/widgets/ohos_pip_video.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/top_inset_padding.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -2156,43 +2155,31 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                 return const SizedBox.shrink();
               }
               final videoFit = plPlayerController.videoFit.value;
-              final video = Video(
-                // 必须带 key：_VideoState 只在 initState 订阅
-                // player.stream.width/height，didUpdateWidget 不会重新
-                // 订阅，所以 controller 换了必须换 State（否则 Video
-                // 会一直挂在已 dispose 的旧 controller 上，画面全黑）。
-                // 鸿蒙须保留 Video 而非 SimpleVideo：media_kit_video 的
-                // Video 负责按 devicePixelRatio 换算 HDR XComponent 尺寸，
-                // 并在切回前台时调用 didEnterForeground() 唤醒原生输出恢复。
-                key: ValueKey(videoController),
-                controls: NoVideoControls, // 关闭 media_kit 内置按钮
-                // 关闭 media_kit 内置 SubtitleView，避免与外层叠加重复
-                subtitleViewConfiguration: const SubtitleViewConfiguration(
-                  visible: false,
-                ),
-                pauseUponEnteringBackgroundMode: false,
-                wakelock: false,
-                controller: videoController,
-                fill: widget.fill,
-                fit: videoFit.boxFit,
-                alignment: widget.alignment,
-                aspectRatio: videoFit.aspectRatio,
-              );
               return Transform.flip(
                 flipX: plPlayerController.flipX.value,
                 flipY: plPlayerController.flipY.value,
-                child: plPlayerController.usesHdrView
-                    ? OhosPipVideo(
-                        key: ValueKey(plPlayerController.hdrViewGeneration),
-                        textureId: plPlayerController.pipTextureId,
-                        rect: videoController.rect,
-                        fit: videoFit.boxFit,
-                        alignment: widget.alignment,
-                        aspectRatio: videoFit.aspectRatio,
-                        fill: widget.fill,
-                        child: video,
-                      )
-                    : video,
+                child: Video(
+                  // 必须带 key：_VideoState 只在 initState 订阅
+                  // player.stream.width/height，didUpdateWidget 不会重新
+                  // 订阅，所以 controller 换了必须换 State（否则 Video
+                  // 会一直挂在已 dispose 的旧 controller 上，画面全黑）。
+                  // 鸿蒙须保留 Video 而非 SimpleVideo：media_kit_video 的
+                  // Video 负责按 devicePixelRatio 换算 HDR XComponent 尺寸，
+                  // 并在切回前台时调用 didEnterForeground() 唤醒原生输出恢复。
+                  key: ValueKey(videoController),
+                  controls: NoVideoControls, // 关闭 media_kit 内置按钮
+                  // 关闭 media_kit 内置 SubtitleView，避免与外层叠加重复
+                  subtitleViewConfiguration: const SubtitleViewConfiguration(
+                    visible: false,
+                  ),
+                  pauseUponEnteringBackgroundMode: false,
+                  wakelock: false,
+                  controller: videoController,
+                  fill: widget.fill,
+                  fit: videoFit.boxFit,
+                  alignment: widget.alignment,
+                  aspectRatio: videoFit.aspectRatio,
+                ),
               );
             },
           ),
