@@ -14,7 +14,8 @@ libmpv 在鸿蒙上已经会把 NativeWindow 切到 BT.2020 PQ / HLG，并挂上
 | 画中画，或 SDR 片源 | 原来的 Flutter 纹理 | `--ohos-hdr-mode=no`，由 mpv 色调映射到 SDR |
 
 - 内嵌同样走平台视图：视频区之外由页面内容自己上底色（页面各层的 `backgroundColor` 与视频矩形内的黑底）。
-- 系统画中画使用另一块 XComponent。普通视频沿用原纹理。HDR 视频优先在同一个 Player 上切换输出，进小窗时临时挂载 Flutter 纹理，回主窗时恢复原来的 HDR 参数并等平台视图重新绑定。正常往返无需重新打开媒体，保留网络缓存、音轨、倍速和字幕。
+- 系统画中画使用另一块 XComponent。普通视频沿用原纹理。HDR 视频保留原来的 Video 和平台视图，进小窗时暂停绘制平台视图，让画中画纹理、字幕和弹幕都画在 Flutter 主画布。回主窗时恢复原来的 HDR 参数和画面。主窗表面被系统销毁后才需要重挂 Video。
+- mpv 修改 `vo` 或 `wid` 都会重建视频输出并重新定位。正常往返每个方向只设置一次 `wid`，复用原播放器、网络缓存、音轨、倍速和字幕，避免反复关闭、开启 `vo`。缓冲提示中的时间是已缓存到的时间，单凭这个提示无法判断是否重开了媒体。
 - 输出切换与 `setDataSource` 共用串行队列 `PlayerRebuildQueue`。切换期间保留播放或暂停意图，用户暂停、音频打断和播放完成优先。切换失败、画中画内换源后需要 HDR 输出、主窗 HDR 配置已改变等情况仍可按当前输出重建播放器。
 - `OhosPipTexture` 依赖本仓锁定的 `media_kit_video` 鸿蒙实现。升级依赖时需核对 `VideoController.notifier`、`OhosVideoController` 的输出锁及 `wid`，以及 `VideoOutputManager` 的纹理创建、尺寸更新和释放接口。
 
